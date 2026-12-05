@@ -8,13 +8,16 @@ Runs as a desktop app (Electron) or in any modern browser.
 
 ```bash
 npm install
-npm run dev          # web dev server
-npm run build        # production web build -> dist/
+npm start            # build and open in your browser (Windows, macOS, Linux)
+npm run dev          # web dev server with hot reload
+npm run build        # production build -> dist/index.html (one self-contained file)
 npm run app          # build, then launch in Electron
 npm run dist         # package installers with electron-builder -> release/
 npm run typecheck && npm test
 npm run test:e2e     # browser smoke test (Playwright)
 ```
+
+Needs Node 18 or newer. After `npm run build`, `dist/index.html` is a single self-contained file: double-click it, or open it in a browser from disk, and it runs with no server. (Earlier builds loaded separate script files, which browsers block on `file://`, giving a blank white page.) Projects autosave to the browser's local storage for the page you opened, so use Save to keep a `.dps` file. For the desktop app on Windows, `npm run app` runs it and `npm run dist` builds an installer.
 
 ## Features
 

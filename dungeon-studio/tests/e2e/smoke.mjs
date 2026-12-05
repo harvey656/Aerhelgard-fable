@@ -384,6 +384,17 @@ try {
     }
     return info;
   };
+  console.log('Opened from disk');
+  {
+    // Double-clicking dist/index.html (file://) must work with no server.
+    const fp = await ctx.newPage();
+    const errs = []; fp.on('pageerror', (e) => errs.push(e.message));
+    await fp.goto('file://' + path.join(root, 'dist/index.html'));
+    await fp.waitForFunction(() => !!window.editor && !!document.querySelector('canvas'), null, { timeout: 15000 }).catch(() => {});
+    ok(await fp.evaluate(() => !!window.editor && !!document.querySelector('canvas')) && !errs.length, 'app renders when index.html is opened straight from disk');
+    await fp.close();
+  }
+
   console.log('Export');
   await page.keyboard.press('Control+e');
   await page.waitForSelector('text=Export Map');
