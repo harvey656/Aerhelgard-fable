@@ -4,8 +4,9 @@ import { useEditor, useUI } from '../hooks';
 import { Check, ColorField, Modal, NumField, Select } from '../controls';
 import { uiStore } from '../ui-store';
 import { SHORTCUT_TABLE } from '../shortcuts';
-import { collectDropped, isImageFile, type ImportEntry } from '../../assets/importing';
-import { importEntries } from '../importer';
+import { collectDropped, type ImportEntry } from '../../assets/importing';
+import { importEntries, exportPack } from '../importer';
+import { PACK_KINDS } from '../../core/packs';
 import { MAX_SQUARES, MIN_SQUARES } from '../../core/doc';
 import { canvasToBlob, exportProblem, exportSize, renderToCanvas, safeName } from '../../io/export';
 import { levelCount, levelDoc, levelName } from '../../core/levels';
@@ -59,7 +60,7 @@ export function ImportDialog() {
   };
   const fromInput = (folder: boolean) => (e: Event) => {
     const input = e.target as HTMLInputElement;
-    const list = Array.from(input.files ?? []).filter(isImageFile);
+    const list = Array.from(input.files ?? []);
     input.value = '';
     void run(list.map((file) => {
       const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
@@ -72,7 +73,7 @@ export function ImportDialog() {
     { value: 'fx', label: 'Particle sprite (smoke, fire, dust…)' }, { value: 'portals', label: 'Door / window art' }, { value: 'stairs', label: 'Stairs art' },
   ];
   return (
-    <Modal title="Import Custom Art" width={560} onClose={() => uiStore.close()} footer={<button class="btn" onClick={() => uiStore.close()}>Close</button>}>
+    <Modal title="Import Custom Art" width={560} onClose={() => uiStore.close()} footer={<><button class="btn" onClick={() => void exportPack(ed)}>Export asset pack…</button><button class="btn" onClick={() => uiStore.close()}>Close</button></>}>
       <div class="form-grid">
         <p class="dim">Import images or a whole folder. Folders become a collapsible tree in the library; folders named “Floors”, “Walls”, “Objects”, “Lights”, “FX”, “Doors” or “Stairs” are sorted automatically. Imported art is saved inside your project file.</p>
         <Select label="Default category" value={s.category} options={cats} onChange={(v) => uiStore.patchImport({ category: v })} />
@@ -81,6 +82,11 @@ export function ImportDialog() {
           <NumField label="Texture covers" value={s.tileSquares} min={0.25} max={20} step={0.25} onCommit={(v) => uiStore.patchImport({ tileSquares: v })} suffix="squares per repeat" />
         )}
         {s.category === 'objects' && <Check checked={s.blocksLight} onChange={(v) => uiStore.patchImport({ blocksLight: v })} label="Imported objects cast light & sun shadows" />}
+        <Select label="Pack type" value={s.pack} options={PACK_KINDS} onChange={(v) => uiStore.patchImport({ pack: v })} />
+        <div class="row">
+          <NumField label="Slice sheet" value={s.sliceCols} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceCols: Math.round(v) })} suffix="cols" />
+          <NumField value={s.sliceRows} min={1} max={32} onCommit={(v) => uiStore.patchImport({ sliceRows: Math.round(v) })} suffix="rows" />
+        </div>
         <label class="field"><span>Target folder</span><input class="ps-input" placeholder="e.g. My Pack/Dungeon" value={s.folder} onInput={(e) => uiStore.patchImport({ folder: (e.target as HTMLInputElement).value })} /></label>
         <label class="field"><span>Asset name (single file)</span><input class="ps-input" placeholder="optional" value={s.name} onInput={(e) => uiStore.patchImport({ name: (e.target as HTMLInputElement).value })} /></label>
 
@@ -91,11 +97,11 @@ export function ImportDialog() {
         >
           <div>{busy ? 'Importing…' : 'Drop files or folders here'}</div>
           <div class="row center">
-            <button class="btn" disabled={busy} onClick={() => files.current?.click()}>Choose image files…</button>
+            <button class="btn" disabled={busy} onClick={() => files.current?.click()}>Choose files or .zip…</button>
             <button class="btn" disabled={busy} onClick={() => dir.current?.click()}>Choose a folder…</button>
           </div>
         </div>
-        <input ref={files} type="file" accept="image/*" multiple hidden onChange={fromInput(false)} />
+        <input ref={files} type="file" accept="image/*,.zip,.json" multiple hidden onChange={fromInput(false)} />
         <input ref={dir} type="file" hidden onChange={fromInput(true)} {...({ webkitdirectory: '', directory: '' } as object)} />
       </div>
     </Modal>

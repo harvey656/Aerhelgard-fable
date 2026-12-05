@@ -331,14 +331,14 @@ try {
   writeFileSync(prop, Buffer.from(await mkPng(80, 60, 'x.fillStyle="#c33"; x.beginPath(); x.arc(40,30,26,0,7); x.fill();'), 'base64'));
   await page.keyboard.press('Control+i');
   await page.waitForSelector('[role=dialog]');
-  const [fc1] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Choose image files")')]);
+  const [fc1] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Choose files")')]);
   await fc1.setFiles([tile]);
   await page.waitForFunction(() => editor.assets.custom().length === 1);
   const a1 = await ev(() => editor.assets.custom()[0]);
   ok(a1.category === 'tiles' && a1.tileSize === 140, `imported tile (category ${a1.category}, covers ${a1.tileSize}px)`);
   await page.keyboard.press('Control+i');
   await page.selectOption('[role=dialog] select', 'objects');
-  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Choose image files")')]);
+  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Choose files")')]);
   await fc2.setFiles([prop]);
   await page.waitForFunction(() => editor.assets.custom().length === 2);
   const a2 = await ev(() => editor.assets.custom().find((a) => a.category === 'objects'));
@@ -427,6 +427,38 @@ try {
     ok(res.fx && res.portals && res.stairs, 'custom FX, door and stairs art import with the right defaults');
     ok(res.saved, 'custom effect recipes are saved with the project');
     await page.keyboard.press('v');
+  }
+
+  console.log('Pack import');
+  {
+    // A tiny Dungeondraft-style archive built in the page (stored ZIP) so the test needs no fixture files.
+    const zipPath = path.join(OUT, 'dd.zip');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
+    const files = [['Rustic/pack.json', Buffer.from('{"id":"rus","name":"Rustic Pack"}')], ['Rustic/textures/objects/Furniture/chair.png', png], ['Rustic/textures/walls/brick.png', png]];
+    const loc = [], cen = []; let off = 0;
+    for (const [n, d] of files) {
+      const nb = Buffer.from(n), h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt32LE(crc(d), 14); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(nb.length, 26);
+      const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt32LE(crc(d), 16); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(off, 42);
+      loc.push(h, nb, d); cen.push(c, nb); off += 30 + nb.length + d.length;
+    }
+    const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+    writeFileSync(zipPath, Buffer.concat([...loc, cd, e]));
+    const before = await ev(() => editor.assets.custom().length);
+    await page.keyboard.press('Control+i');
+    await page.waitForSelector('[role=dialog]');
+    const [fcz] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Choose files")')]);
+    await fcz.setFiles([zipPath]);
+    await page.waitForFunction((n) => editor.assets.custom().length === n + 2, before);
+    const got = await ev(() => editor.assets.custom().slice(-2).map((a) => ({ n: a.name, c: a.category, f: a.folder, w: a.w })).sort((a, b) => a.c.localeCompare(b.c)));
+    ok(got[0].c === 'objects' && got[0].f === 'Rustic Pack/Furniture' && got[1].c === 'walls', `Dungeondraft zip sorts into categories (${got.map((g) => g.c + ':' + g.f)})`);
+    await page.keyboard.press('Control+i');
+    await page.waitForSelector('[role=dialog]');
+    const [dlp] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export asset pack")')]);
+    const zp = path.join(OUT, 'pack-out.zip'); await dlp.saveAs(zp);
+    const zbuf = readFileSync(zp);
+    ok(zbuf.includes(Buffer.from('pack.json')) && zbuf.includes(Buffer.from('objects/Rustic Pack/Furniture/')) && zbuf.subarray(0, 2).toString() === 'PK', 'asset pack exports as a .zip with a manifest');
+    await page.keyboard.press('Escape');
   }
 
   console.log('Levels');

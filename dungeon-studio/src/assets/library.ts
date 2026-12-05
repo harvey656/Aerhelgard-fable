@@ -4,10 +4,48 @@ import type { AssetLookup, AssetMeta } from '../core/elements';
 import { uid } from '../core/ids';
 import type { Asset, SerializedAsset } from './asset';
 import { CUSTOM_FX } from '../core/fx';
+import { writeZip } from '../core/zip';
 import { buildDefaultAssets } from './builtin';
-import { loadImage, readAsDataURL, traceAlphaContour, type ImportEntry, detectCategory, prettify } from './importing';
+import { loadImage, mimeFor, readAsDataURL, traceAlphaContour, type ImportEntry, detectCategory, prettify } from './importing';
+
+const META_KEYS = ['name', 'w', 'h', 'defaultHeight', 'blocksLight', 'shadowShape', 'contour', 'isDoor', 'tileSize', 'color', 'radius', 'lightSize', 'fx'] as const;
+function applyMeta(asset: Asset, meta: Record<string, unknown>): void {
+  for (const k of META_KEYS) if (meta[k] !== undefined && meta[k] !== null) (asset as unknown as Record<string, unknown>)[k] = meta[k];
+}
+
+interface Part { name: string; src: string; img: HTMLImageElement }
+
+/** One image per file, or several when the file is a sprite sheet (atlas rectangles or a cols×rows grid). */
+async function sliceSources(file: File, hint: ImportEntry['hint'], opts: ImportOptions): Promise<Part[]> {
+  let src = await readAsDataURL(file);
+  if (!src.startsWith('data:image/')) src = src.replace(/^data:[^;,]*/, `data:${mimeFor(file.name)}`); // files from archives carry no MIME type
+  const img = await loadImage(src);
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  let rects: { name: string; x: number; y: number; w: number; h: number }[] | null = hint?.atlas ?? null;
+  const grid = opts.slice && opts.slice.cols * opts.slice.rows > 1 ? opts.slice : null;
+  if (!rects && grid) {
+    const cw = Math.floor(nw / grid.cols), ch = Math.floor(nh / grid.rows);
+    rects = [];
+    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) rects.push({ name: `${r * grid.cols + c + 1}`, x: c * cw, y: r * ch, w: cw, h: ch });
+  }
+  if (!rects) return [{ name: '', src, img }];
+  const base = file.name.replace(/\.[^/.]+$/, '');
+  const out: Part[] = [];
+  for (const r of rects) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(r.w)); c.height = Math.max(1, Math.round(r.h));
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+    if (!grid || hint?.atlas) { /* atlas frames are always kept */ } else if (!g.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 8)) continue; // empty grid cell
+    const url = c.toDataURL('image/png');
+    out.push({ name: hint?.atlas ? prettify(r.name) : `${prettify(base)} ${r.name}`, src: url, img: await loadImage(url) });
+  }
+  if (!out.length) throw new Error('sheet has no visible cells');
+  return out;
+}
 
 export interface ImportOptions {
+  slice?: { cols: number; rows: number };
   category: AssetCategory;
   folder: string;          // override of the target folder ('' = derive from paths)
   autoDetect: boolean;     // sniff category from folder names
@@ -115,48 +153,83 @@ export class AssetLibrary implements AssetLookup {
   async importEntries(entries: ImportEntry[], opts: ImportOptions): Promise<{ added: Asset[]; failed: string[] }> {
     const added: Asset[] = [];
     const failed: string[] = [];
-    for (const { file, path } of entries) {
+    const grid = opts.gridSize;
+    for (const { file, path, hint } of entries) {
       try {
-        const detected = detectCategory(path.length ? path : [], opts.category, opts.autoDetect && path.length > 0);
+        const detected = hint ? { category: hint.category, segments: hint.folder } : detectCategory(path.length ? path : [], opts.category, opts.autoDetect && path.length > 0);
         const category = detected.category;
         let folder = opts.folder.trim();
-        if (!folder) folder = detected.segments.map(prettify).filter(Boolean).join('/') || 'Imported Art';
+        const derived = hint ? hint.folder.join('/') : detected.segments.map(prettify).filter(Boolean).join('/');
+        if (!folder) folder = derived || 'Imported Art';
+        else if (hint) folder = derived ? `${folder}/${derived}` : folder;
         else if (detected.segments.length > 1) folder = [folder, ...detected.segments.slice(1).map(prettify)].join('/');
-        const src = await readAsDataURL(file);
-        const img = await loadImage(src);
-        const nw = img.naturalWidth || 140, nh = img.naturalHeight || 140;
         const base = file.name.replace(/\.[^/.]+$/, '');
-        const asset: Asset = {
-          id: uid('custom'), name: opts.name?.trim() || prettify(base) || 'Asset', category, folder, builtin: false,
-          image: img, src, thumbUrl: src,
-        };
-        if (category === 'tiles' || category === 'walls') {
-          asset.tileSize = Math.max(16, Math.round(opts.tileSquares * opts.gridSize));
-          asset.defaultHeight = category === 'walls' ? 10 : 0;
-        } else if (category === 'objects') {
-          const k = Math.min(1, (opts.gridSize * 4) / Math.max(nw, nh));
-          asset.w = Math.max(8, Math.round(nw * k)); asset.h = Math.max(8, Math.round(nh * k));
-          asset.defaultHeight = 5;
-          asset.blocksLight = opts.blocksLight;
-          asset.contour = traceAlphaContour(img);
-          asset.shadowShape = asset.contour ? 'custom' : 'rect';
-        } else if (category === 'fx') {
-          asset.fx = { ...CUSTOM_FX };
-        } else if (category === 'portals') { // door art: one grid square wide, keeps its proportions
-          asset.w = opts.gridSize; asset.h = Math.max(6, Math.round((opts.gridSize * nh) / nw));
-        } else if (category === 'stairs') {
-          asset.w = opts.gridSize * 2; asset.h = Math.max(8, Math.round((opts.gridSize * 2 * nh) / nw));
-        } else {
-          asset.color = '#ffaa44'; asset.radius = 280;
+        const parts = await sliceSources(file, hint, opts);
+        for (const part of parts) {
+          const { img, src } = part;
+          const nw = img.naturalWidth || 140, nh = img.naturalHeight || 140;
+          const asset: Asset = {
+            id: uid('custom'), name: (parts.length === 1 && opts.name?.trim()) || part.name || prettify(base) || 'Asset', category, folder, builtin: false,
+            image: img, src, thumbUrl: src,
+          };
+          const ppg = hint?.ppg;
+          if (category === 'tiles' || category === 'walls') {
+            asset.tileSize = Math.max(16, Math.round(hint?.tileSquares ? hint.tileSquares * grid : ppg ? (nw * grid) / ppg : opts.tileSquares * grid));
+            asset.defaultHeight = category === 'walls' ? 10 : 0;
+          } else if (category === 'objects') {
+            const k = hint?.fit ? (hint.fit * grid) / Math.max(nw, nh) : ppg ? grid / ppg : Math.min(1, (grid * 4) / Math.max(nw, nh));
+            asset.w = Math.max(8, Math.round(nw * k)); asset.h = Math.max(8, Math.round(nh * k));
+            asset.defaultHeight = 5;
+            asset.blocksLight = opts.blocksLight;
+            asset.contour = traceAlphaContour(img);
+            asset.shadowShape = asset.contour ? 'custom' : 'rect';
+          } else if (category === 'fx') {
+            asset.fx = { ...CUSTOM_FX };
+          } else if (category === 'portals') { // door art: one grid square wide unless the pack says otherwise
+            const w = ppg ? (nw * grid) / ppg : grid;
+            asset.w = Math.round(w); asset.h = Math.max(6, Math.round((w * nh) / nw));
+          } else if (category === 'stairs') {
+            const w = ppg ? (nw * grid) / ppg : grid * 2;
+            asset.w = Math.round(w); asset.h = Math.max(8, Math.round((w * nh) / nw));
+          } else {
+            asset.color = '#ffaa44'; asset.radius = 280;
+          }
+          if (hint?.meta) applyMeta(asset, hint.meta);
+          this.byId.set(asset.id, asset);
+          added.push(asset);
         }
-        this.byId.set(asset.id, asset);
-        added.push(asset);
       } catch (err) {
         failed.push(`${file.name}${err instanceof Error ? ` (${err.message})` : ''}`);
       }
     }
     if (added.length) this.changed();
     return { added, failed };
+  }
+
+  /** Packs every imported asset into a ZIP (folders by category) with a manifest that restores all settings. */
+  async exportPack(name: string): Promise<{ blob: Blob; count: number }> {
+    const files: { path: string; data: Uint8Array }[] = [];
+    const used = new Set<string>();
+    const assets: Record<string, unknown>[] = [];
+    const safe = (t: string) => t.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'asset';
+    for (const a of this.custom()) {
+      if (!a.src) continue;
+      const m = /^data:image\/([a-z0-9.+-]+);base64,(.*)$/i.exec(a.src);
+      if (!m) continue;
+      const ext = m[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+      const bin = atob(m[2]);
+      const data = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+      const dir = [a.category, ...a.folder.split('/').map(safe)].join('/');
+      let path = `${dir}/${safe(a.name)}.${ext}`;
+      for (let n = 2; used.has(path.toLowerCase()); n++) path = `${dir}/${safe(a.name)} ${n}.${ext}`;
+      used.add(path.toLowerCase());
+      files.push({ path, data });
+      assets.push({ path, name: a.name, category: a.category, folder: a.folder, w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape, contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx });
+    }
+    const manifest = JSON.stringify({ format: 'dungeon-studio-pack', version: 1, name, assets }, null, 1);
+    files.push({ path: 'pack.json', data: new TextEncoder().encode(manifest) });
+    return { blob: await writeZip(files), count: assets.length };
   }
 
   // ---- persistence (assets travel inside the project file)

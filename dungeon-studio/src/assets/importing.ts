@@ -1,4 +1,5 @@
 import type { AssetCategory, Pt } from '../core/types';
+import type { ImportHint } from '../core/packs';
 
 export const IMAGE_RE = /\.(png|jpe?g|webp|svg|bmp|gif|avif)$/i;
 export const isImageFile = (f: { name: string; type?: string }) => !!f.type?.startsWith('image/') || IMAGE_RE.test(f.name);
@@ -30,7 +31,10 @@ export function detectCategory(segments: string[], fallback: AssetCategory, auto
 
 export const prettify = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-export interface ImportEntry { file: File; path: string[] }
+export interface ImportEntry { file: File; path: string[]; hint?: ImportHint }
+
+const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', bmp: 'image/bmp', avif: 'image/avif' };
+export const mimeFor = (name: string) => MIME[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
 
 export function readAsDataURL(file: Blob): Promise<string> {
   return new Promise((res, rej) => {
@@ -81,19 +85,19 @@ export function traceAlphaContour(img: HTMLImageElement, rays = 20): Pt[] | null
   }
 }
 
-/** Walks dropped files/folders (webkitGetAsEntry) and returns every image with its folder path. */
+/** Walks dropped files/folders (webkitGetAsEntry) and returns every file with its folder path; the importer decides what is art. */
 export async function collectDropped(dt: DataTransfer): Promise<ImportEntry[]> {
   const out: ImportEntry[] = [];
   const items = Array.from(dt.items ?? []);
   const entries = items.map((i) => (i.kind === 'file' ? i.webkitGetAsEntry?.() : null)).filter(Boolean) as FileSystemEntry[];
   if (!entries.length) {
-    for (const f of Array.from(dt.files)) if (isImageFile(f)) out.push({ file: f, path: [] });
+    for (const f of Array.from(dt.files)) out.push({ file: f, path: [] });
     return out;
   }
   const walk = async (e: FileSystemEntry, path: string[]): Promise<void> => {
     if (e.isFile) {
       const file = await new Promise<File>((res, rej) => (e as FileSystemFileEntry).file(res, rej));
-      if (isImageFile(file)) out.push({ file, path });
+      out.push({ file, path });
     } else if (e.isDirectory) {
       const reader = (e as FileSystemDirectoryEntry).createReader();
       const all: FileSystemEntry[] = [];
