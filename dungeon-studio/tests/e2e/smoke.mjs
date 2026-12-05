@@ -285,6 +285,7 @@ try {
   const l0 = await count();
   await click(await w2s(10 * G, 8 * G));
   await page.waitForSelector('textarea.label-edit');
+  await page.waitForFunction(() => document.activeElement?.classList.contains('label-edit'));
   await page.keyboard.type('Armoury');
   await page.keyboard.press('Enter');
   const lab = await ev(() => { const a = editor.activeLayer.elements; return JSON.parse(JSON.stringify(a[a.length - 1])); });
@@ -407,6 +408,11 @@ try {
     await page.mouse.click(a.x, a.y);
     const em = await ev(() => { const e = editor.selectedElements()[0]; return e && { type: e.type, asset: e.assetId, n: e.count }; });
     ok(em && em.type === 'emitter' && em.asset === 'fx_fire' && em.n > 0, 'click places the selected effect');
+    await ev(() => { editor.mutateSelected((e) => { e.count = 77; e.colorB = '#00ff00'; }); editor.commit(); });
+    await page.fill('input[aria-label="Preset name"]', 'Green Blaze');
+    await page.click('button:has-text("Save preset")');
+    const pre = await ev(() => { const a = editor.assets.all().find((x) => x.name === 'Green Blaze'); return a && { cat: a.category, n: a.fx.count, b: a.fx.colorB, custom: !a.builtin, ser: editor.assets.serializeCustom().some((s) => s.name === 'Green Blaze' && s.fx.count === 77) }; });
+    ok(pre && pre.cat === 'fx' && pre.n === 77 && pre.b === '#00ff00' && pre.custom && pre.ser, 'tweaked effect saves as a reusable preset');
     const res = await ev(async () => {
       const mk = async (name) => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(8, 8, 24, 24); const b = await new Promise((r) => c.toBlob(r)); return new File([b], name + '.png', { type: 'image/png' }); };
       const out = {};

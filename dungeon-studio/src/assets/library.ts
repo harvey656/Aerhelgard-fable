@@ -1,4 +1,5 @@
-import type { AssetCategory } from '../core/types';
+import type { AssetCategory, EmitterEl } from '../core/types';
+import { fxParamsOf } from '../core/fx';
 import type { AssetLookup, AssetMeta } from '../core/elements';
 import { uid } from '../core/ids';
 import type { Asset, SerializedAsset } from './asset';
@@ -60,6 +61,31 @@ export class AssetLibrary implements AssetLookup {
     this.byId.set(asset.id, asset);
     this.patterns.delete(asset.id);
     this.changed();
+  }
+
+  /** Stores a placed emitter's recipe as a reusable FX asset (same sprite, current settings). */
+  savePreset(el: EmitterEl, name: string): Asset | null {
+    const sprite = this.byId.get(el.assetId);
+    if (!sprite) return null;
+    let src = sprite.src;
+    if (!src) {
+      const img = sprite.image as HTMLCanvasElement & HTMLImageElement;
+      const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d')!.drawImage(sprite.image, 0, 0);
+      src = c.toDataURL('image/png');
+    }
+    const t = document.createElement('canvas'); t.width = t.height = 64;
+    const g = t.getContext('2d')!;
+    g.fillStyle = '#16181d'; g.fillRect(0, 0, 64, 64);
+    g.drawImage(sprite.image, 4, 4, 56, 56);
+    if (el.tint) { g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.6; g.fillStyle = el.colorA; g.fillRect(0, 0, 64, 64); }
+    const asset: Asset = {
+      id: uid('custom'), name: name.trim() || 'My Effect', category: 'fx', folder: 'My Effects', builtin: false,
+      image: sprite.image, src, thumbUrl: t.toDataURL(), fx: fxParamsOf(el),
+    };
+    this.add(asset);
+    return asset;
   }
 
   remove(id: string): void {

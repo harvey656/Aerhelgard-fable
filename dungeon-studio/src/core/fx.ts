@@ -49,4 +49,12 @@ export function emitterParticles(el: EmitterEl): Particle[] {
   return out.sort((p, q) => q.t - p.t); // older first so fresh particles sit on top
 }
 
+const KEYS: (keyof FxParams)[] = ['count', 'radius', 'length', 'angle', 'size0', 'size1', 'alpha', 'fade', 'colorA', 'colorB', 'tint', 'blend', 'emissive', 'orient', 'turbulence', 'lightRadius', 'lightColor'];
+/** The recipe part of an emitter (everything except position, seed and element bookkeeping). */
+export function fxParamsOf(el: FxParams): FxParams {
+  const out = {} as Record<string, unknown>;
+  for (const k of KEYS) out[k] = el[k];
+  return out as unknown as FxParams;
+}
+
 export const fxExtent = (el: EmitterEl): number => el.radius + el.length + el.size1 + el.size0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emitterParticles, FX_PRESETS } from '../src/core/fx';
+import { emitterParticles, fxParamsOf, FX_PRESETS } from '../src/core/fx';
 import { makeEmitter, hitTest, collectScene, elementBounds } from '../src/core/elements';
 import { createDoc, normalizeDoc } from '../src/core/doc';
 import type { EmitterEl } from '../src/core/types';
@@ -41,5 +41,12 @@ describe('effects', () => {
     expect(elementBounds(e2, { get: () => undefined }).w).toBeGreaterThan(20);
     const { lights } = collectScene(back, { get: () => undefined });
     expect(lights.some((l) => l.radius === fire.lightRadius)).toBe(true);
+  });
+
+  it('extracts just the recipe from an emitter', () => {
+    const el = makeEmitter({ x: 5, y: 5, assetId: 'fx_fire', ...fire, count: 12, seed: 9 });
+    const p = fxParamsOf(el) as unknown as Record<string, unknown>;
+    expect(p.count).toBe(12);
+    expect('seed' in p || 'x' in p || 'id' in p).toBe(false);
   });
 });
