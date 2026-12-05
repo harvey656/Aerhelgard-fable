@@ -88,7 +88,7 @@ export class ViewportController {
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     const raw = this.ed.screenToWorld(screen.x, screen.y);
     const free = e.ctrlKey || e.metaKey;
-    const smart = ['box', 'wallbox', 'wall', 'polygon', 'stamp', 'light'].includes(this.ed.tool);
+    const smart = ['box', 'wallbox', 'ellipse', 'wall', 'polygon', 'stamp', 'light', 'ruler'].includes(this.ed.tool);
     if (free || !smart) this.ed.setGuides(null);
     return {
       screen, raw, world: free ? raw : smart ? this.ed.snapSmart(raw) : this.ed.snapPoint(raw),

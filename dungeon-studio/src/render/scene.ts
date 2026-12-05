@@ -2,7 +2,8 @@ import type { MapDoc, MapElement } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { collectScene, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
-import { drawElement, layerNeedsSurface } from './elements';
+import { drawElement, layerNeedsSurface, setWallCuts } from './elements';
+import { collectCuts } from '../core/portals';
 import { renderLighting } from './lighting';
 import { blitSurface, getSurface, scaleOf } from './surface';
 
@@ -35,6 +36,7 @@ export function drawGrid(ctx: CanvasRenderingContext2D, doc: MapDoc) {
  */
 export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary, opts: SceneOptions): void {
   const mapW = doc.cols * doc.gridSize, mapH = doc.rows * doc.gridSize;
+  setWallCuts(collectCuts(doc));
   ctx.save();
 
   if (opts.backdrop) {

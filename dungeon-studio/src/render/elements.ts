@@ -1,12 +1,43 @@
-import type { Layer, MapDoc, MapElement } from '../core/types';
+import type { Layer, MapDoc, MapElement, PortalEl } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { DEG } from '../core/geometry';
-import { elevation, hasWallStroke, sortedByHeight } from '../core/elements';
+import { elevation, elementBounds, hasWallStroke, sortedByHeight } from '../core/elements';
+import { flattenPath } from '../core/path';
+import { portalCorners } from '../core/portals';
+import { rectsIntersect, boundsOfPoints } from '../core/geometry';
+import { drawPortal } from './portal';
 import { drawTerrain } from './terrain';
 import { scaleOf } from './surface';
 
 const FALLBACK_FLOOR = '#3d4047';
 const FALLBACK_WALL = '#222428';
+
+/** Openings that currently cut walls; set once per frame by the scene renderer. */
+let wallCuts: { el: PortalEl; poly: { x: number; y: number }[]; bounds: ReturnType<typeof boundsOfPoints> }[] = [];
+export function setWallCuts(portals: PortalEl[]): void {
+  wallCuts = portals.map((el) => { const poly = portalCorners(el, 0.5); return { el, poly, bounds: boundsOfPoints(poly) }; });
+}
+
+/** Runs `draw` with the wall area under any overlapping portal clipped away. */
+function cutDraw(ctx: CanvasRenderingContext2D, el: MapElement, assets: AssetLibrary, draw: () => void) {
+  if (!wallCuts.length) { draw(); return; }
+  const b = elementBounds(el, assets);
+  const hits = wallCuts.filter((c) => rectsIntersect(c.bounds, b));
+  if (!hits.length) { draw(); return; }
+  const clip = new Path2D();
+  clip.rect(b.x - 1e4, b.y - 1e4, b.w + 2e4, b.h + 2e4);
+  for (const h of hits) { h.poly.forEach((p, i) => (i ? clip.lineTo(p.x, p.y) : clip.moveTo(p.x, p.y))); clip.closePath(); }
+  ctx.save();
+  ctx.clip(clip, 'evenodd');
+  draw();
+  ctx.restore();
+}
+
+function pathTo(ctx: CanvasRenderingContext2D, pts: { x: number; y: number }[], closed: boolean) {
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  if (closed) ctx.closePath();
+}
 
 function applyDropShadow(ctx: CanvasRenderingContext2D, el: MapElement) {
   const z = elevation(el);
@@ -44,16 +75,20 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
       ctx.fillStyle = assets.pattern(el.assetId) ?? FALLBACK_FLOOR;
       ctx.fillRect(el.x, el.y, el.w, el.h);
       if (el.autoWall && el.wallThickness > 0) {
-        strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
-        ctx.lineJoin = 'miter';
-        ctx.strokeRect(el.x, el.y, el.w, el.h);
+        cutDraw(ctx, el, assets, () => {
+          strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
+          ctx.lineJoin = 'miter';
+          ctx.strokeRect(el.x, el.y, el.w, el.h);
+        });
       }
       break;
     }
     case 'wallbox': {
-      strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
-      ctx.lineJoin = 'miter';
-      ctx.strokeRect(el.x, el.y, el.w, el.h);
+      cutDraw(ctx, el, assets, () => {
+        strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
+        ctx.lineJoin = 'miter';
+        ctx.strokeRect(el.x, el.y, el.w, el.h);
+      });
       break;
     }
     case 'polygon': {
@@ -64,19 +99,34 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
       ctx.fillStyle = assets.pattern(el.assetId) ?? FALLBACK_FLOOR;
       ctx.fill();
       if (el.autoWall && el.wallThickness > 0) {
-        strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
-        ctx.lineJoin = 'round';
-        ctx.stroke();
+        cutDraw(ctx, el, assets, () => {
+          strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        });
       }
       break;
     }
     case 'terrain': drawTerrain(ctx, el, assets); break;
     case 'wall': {
-      strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
-      ctx.lineCap = 'square';
-      ctx.beginPath(); ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); ctx.stroke();
+      cutDraw(ctx, el, assets, () => {
+        strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
+        ctx.lineCap = 'square';
+        ctx.beginPath(); ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); ctx.stroke();
+      });
       break;
     }
+    case 'wallpath': {
+      if (el.points.length < 2) break;
+      cutDraw(ctx, el, assets, () => {
+        strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
+        ctx.lineJoin = 'round'; ctx.lineCap = el.closed ? 'butt' : 'square';
+        pathTo(ctx, flattenPath(el.points, el.closed, el.smooth), el.closed && el.points.length >= 3);
+        ctx.stroke();
+      });
+      break;
+    }
+    case 'portal': drawPortal(ctx, el); break;
     case 'stamp': {
       const a = assets.get(el.assetId);
       ctx.translate(el.x, el.y);
@@ -92,28 +142,35 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
 /** Strokes only the wall part of an element (no floor fill). */
 function strokeWallOf(ctx: CanvasRenderingContext2D, el: MapElement, assets: AssetLibrary) {
   ctx.save();
-  switch (el.type) {
-    case 'wall':
-      strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
-      ctx.lineCap = 'square';
-      ctx.beginPath(); ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); ctx.stroke();
-      break;
-    case 'wallbox':
-      strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
-      ctx.lineJoin = 'miter'; ctx.strokeRect(el.x, el.y, el.w, el.h);
-      break;
-    case 'box':
-      strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
-      ctx.lineJoin = 'miter'; ctx.strokeRect(el.x, el.y, el.w, el.h);
-      break;
-    case 'polygon':
-      strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      el.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-      ctx.closePath(); ctx.stroke();
-      break;
-  }
+  cutDraw(ctx, el, assets, () => {
+    switch (el.type) {
+      case 'wall':
+        strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
+        ctx.lineCap = 'square';
+        ctx.beginPath(); ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); ctx.stroke();
+        break;
+      case 'wallpath':
+        if (el.points.length < 2) break;
+        strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
+        ctx.lineJoin = 'round'; ctx.lineCap = el.closed ? 'butt' : 'square';
+        pathTo(ctx, flattenPath(el.points, el.closed, el.smooth), el.closed && el.points.length >= 3);
+        ctx.stroke();
+        break;
+      case 'wallbox':
+        strokeWall(ctx, assets, el.assetId || 'wall_stone', el.thickness || 14);
+        ctx.lineJoin = 'miter'; ctx.strokeRect(el.x, el.y, el.w, el.h);
+        break;
+      case 'box':
+        strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
+        ctx.lineJoin = 'miter'; ctx.strokeRect(el.x, el.y, el.w, el.h);
+        break;
+      case 'polygon':
+        strokeWall(ctx, assets, el.wallAssetId || 'wall_stone', el.wallThickness);
+        ctx.lineJoin = 'round';
+        pathTo(ctx, el.points, true); ctx.stroke();
+        break;
+    }
+  });
   ctx.restore();
 }
 

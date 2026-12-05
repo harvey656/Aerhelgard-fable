@@ -29,7 +29,7 @@ export class Editor {
   tool: ToolId = 'box';
   options: ToolOptions = {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
-    defaultHeight: 5, castShadow: true, stampRotation: 0,
+    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', portalKind: 'door', portalWidth: 1, portalOpen: false, portalFlip: false,
   };
   view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true };
   selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch' };
@@ -445,6 +445,7 @@ export class Editor {
 
   setTool(tool: ToolId): void {
     if (this.tool === tool) return;
+    this.tools[this.tool]?.cancel?.(this); // abandon half-drawn polygons/walls
     this.preview = null;
     this.guides = null;
     this.tool = tool;
@@ -463,7 +464,7 @@ export class Editor {
   chooseAsset(asset: Asset): void {
     this.selectedAsset[asset.category] = asset.id;
     const keep = (tools: ToolId[]) => tools.includes(this.tool);
-    if (asset.category === 'tiles' && !keep(['box', 'polygon', 'terrain'])) this.setTool('box');
+    if (asset.category === 'tiles' && !keep(['box', 'polygon', 'ellipse', 'terrain'])) this.setTool('box');
     if (asset.category === 'walls' && !keep(['wall', 'wallbox'])) this.setTool('wall');
     if (asset.category === 'objects') {
       this.setTool('stamp');

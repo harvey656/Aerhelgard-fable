@@ -1,29 +1,31 @@
 import type { Editor } from '../core/editor';
-import type { BoxEl, ToolId, WallBoxEl, WallEl, MapElement } from '../core/types';
-import { makeBox, makeLight, makePolygon, makeStamp, makeTerrain, makeWall, makeWallBox } from '../core/elements';
+import type { BoxEl, PolygonEl, ToolId, WallBoxEl, MapElement } from '../core/types';
+import { makeBox, makeLight, makePolygon, makeStamp, makeTerrain, makeWallBox } from '../core/elements';
 import { dist, rectFromPoints } from '../core/geometry';
 import { pickElement } from '../core/elements';
 import type { Pt } from '../core/types';
-import { constrainAngle } from './handles';
 import type { Pointer, Tool } from './types';
-
-/** Wrapper so every tool refuses to act on a locked layer with a helpful message. */
-function layerOk(ed: Editor): boolean {
-  const l = ed.activeLayer;
-  if (!l) return false;
-  if (l.locked) { ed.toast('Active layer is locked. Unlock it in the Layers panel.'); return false; }
-  if (!l.visible) { ed.toast('Active layer is hidden. Show it to draw on it.'); return false; }
-  return true;
-}
+import { layerOk } from './util';
+import { wallTool } from './wall';
+import { portalTool } from './portal';
+import { rulerTool } from './measure';
 
 // ------------------------------------------------------------------ room box & wall box (drag a rectangle)
-function rectTool(id: 'box' | 'wallbox'): Tool {
+function rectTool(id: 'box' | 'wallbox' | 'ellipse'): Tool {
   let start: Pt | null = null;
-  const build = (ed: Editor, a: Pt, b: Pt, square: boolean): BoxEl | WallBoxEl => {
+  const build = (ed: Editor, a: Pt, b: Pt, square: boolean): BoxEl | WallBoxEl | PolygonEl => {
     let end = b;
     if (square) { const d = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)); end = { x: a.x + Math.sign(b.x - a.x || 1) * d, y: a.y + Math.sign(b.y - a.y || 1) * d }; }
     const r = rectFromPoints(a, end);
     const o = ed.options;
+    if (id === 'ellipse') {
+      const n = 48, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      return makePolygon({
+        points: Array.from({ length: n }, (_, i) => ({ x: cx + (Math.cos((i / n) * Math.PI * 2) * r.w) / 2, y: cy + (Math.sin((i / n) * Math.PI * 2) * r.h) / 2 })),
+        assetId: ed.selectedAsset.tiles, wallAssetId: ed.selectedAsset.walls, autoWall: o.autoWall, wallThickness: o.wallThickness,
+        height: o.autoWall ? o.defaultHeight || 10 : 0, dropShadow: o.autoWall && o.castShadow, blocksLight: o.autoWall && o.castShadow,
+      });
+    }
     if (id === 'box') {
       return makeBox({
         ...r, assetId: ed.selectedAsset.tiles, wallAssetId: ed.selectedAsset.walls,
@@ -54,31 +56,8 @@ function rectTool(id: 'box' | 'wallbox'): Tool {
       if (!start) return;
       const el = build(ed, start, p.world, p.shift);
       start = null; ed.preview = null;
-      if (el.w >= 15 && el.h >= 15) ed.addElement(el); else ed.touch();
-    },
-    cancel(ed) { start = null; ed.preview = null; ed.touch(); },
-    key(ed, e) { if (e.key === 'Escape' && start) { this.cancel!(ed); return true; } return false; },
-  };
-}
-
-// ------------------------------------------------------------------ single wall segment
-function wallTool(): Tool {
-  let start: Pt | null = null;
-  const build = (ed: Editor, a: Pt, b: Pt): WallEl => makeWall({
-    x1: a.x, y1: a.y, x2: b.x, y2: b.y, assetId: ed.selectedAsset.walls, thickness: ed.options.wallThickness,
-    height: Math.max(2, ed.options.defaultHeight || 10), dropShadow: ed.options.castShadow, blocksLight: ed.options.castShadow,
-  });
-  const endpoint = (ed: Editor, p: Pointer) => (p.shift && start ? ed.snapPoint(constrainAngle(start, p.raw), p.ctrl) : p.world);
-  return {
-    id: 'wall',
-    cursor: () => 'crosshair',
-    down(ed, p) { if (!layerOk(ed)) return; start = p.world; ed.preview = { layerId: ed.activeLayerId, el: build(ed, start, start) }; },
-    move(ed, p) { if (!start) return; ed.preview = { layerId: ed.activeLayerId, el: build(ed, start, endpoint(ed, p)) }; ed.touch(); },
-    up(ed, p) {
-      if (!start) return;
-      const el = build(ed, start, endpoint(ed, p));
-      start = null; ed.preview = null;
-      if (Math.hypot(el.x2 - el.x1, el.y2 - el.y1) >= 10) ed.addElement(el); else ed.touch();
+      const big = el.type === 'polygon' ? Math.abs(Math.max(...el.points.map((q) => q.x)) - Math.min(...el.points.map((q) => q.x))) >= 15 && Math.abs(Math.max(...el.points.map((q) => q.y)) - Math.min(...el.points.map((q) => q.y))) >= 15 : el.w >= 15 && el.h >= 15;
+      if (big) ed.addElement(el); else ed.touch();
     },
     cancel(ed) { start = null; ed.preview = null; ed.touch(); },
     key(ed, e) { if (e.key === 'Escape' && start) { this.cancel!(ed); return true; } return false; },
@@ -260,6 +239,6 @@ function panTool(): Tool {
 }
 
 export const drawTools = (): Record<Exclude<ToolId, 'select'>, Tool> => ({
-  box: rectTool('box'), wallbox: rectTool('wallbox'), wall: wallTool(), polygon: polygonTool(),
+  box: rectTool('box'), wallbox: rectTool('wallbox'), ellipse: rectTool('ellipse'), wall: wallTool(), portal: portalTool(), ruler: rulerTool(), polygon: polygonTool(),
   terrain: terrainTool(), stamp: stampTool(), light: lightTool(), eraser: eraserTool(), pan: panTool(),
 });

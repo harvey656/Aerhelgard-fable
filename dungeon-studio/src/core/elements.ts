@@ -1,8 +1,10 @@
 import type {
-  BoxEl, Layer, LightEl, MapDoc, MapElement, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl,
+  BoxEl, Layer, LightEl, MapDoc, MapElement, PortalEl, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
 } from './types';
 import { DEG, boundsOfPoints, pointInPolygon, pointToSegmentDist, rotatePoint, type Rect } from './geometry';
 import { uid } from './ids';
+import { distToPolyline, flattenPath } from './path';
+import { PORTAL_DEFAULTS, collectCuts, cutSegment, portalBlocker, portalCorners } from './portals';
 
 /** What the core needs to know about an asset (kept tiny so core stays DOM-free and testable). */
 export interface AssetMeta {
@@ -16,7 +18,7 @@ export interface AssetLookup { get(id: string): AssetMeta | undefined }
 export const WALL_DEFAULT_HEIGHT = 10;
 
 export function elevation(el: MapElement): number {
-  return el.height ?? (el.type === 'wall' || el.type === 'wallbox' ? WALL_DEFAULT_HEIGHT : 0);
+  return el.height ?? (el.type === 'wall' || el.type === 'wallbox' || el.type === 'wallpath' || el.type === 'portal' ? WALL_DEFAULT_HEIGHT : 0);
 }
 
 /** Stable ascending-height order used for drawing and hit-testing inside a layer. */
@@ -58,6 +60,17 @@ export function makeWallBox(p: Partial<WallBoxEl> & Pick<WallBoxEl, 'x' | 'y' | 
 export function makeWall(p: Partial<WallEl> & Pick<WallEl, 'x1' | 'y1' | 'x2' | 'y2' | 'assetId'>): WallEl {
   return { id: uid(), type: 'wall', thickness: 14, ...common({ height: 10, dropShadow: true, shadowBlur: 14, blocksLight: true }), ...p };
 }
+export function makeWallPath(p: Partial<WallPathEl> & Pick<WallPathEl, 'points' | 'assetId'>): WallPathEl {
+  return { id: uid(), type: 'wallpath', closed: false, smooth: false, thickness: 14, ...common({ height: 10, dropShadow: true, shadowBlur: 14, blocksLight: true }), ...p };
+}
+export function makePortal(p: Partial<PortalEl> & Pick<PortalEl, 'x' | 'y'>): PortalEl {
+  const kind = p.kind ?? 'door';
+  const d = PORTAL_DEFAULTS[kind];
+  return {
+    id: uid(), type: 'portal', rotation: 0, w: 70, thickness: 14, kind, open: false, flip: false, cutsWall: d.cutsWall, color: d.color,
+    ...common({ height: 10, dropShadow: false, blocksLight: d.blocksLight }), ...p,
+  };
+}
 export function makeTerrain(p: Partial<TerrainEl> & Pick<TerrainEl, 'points' | 'assetId'>): TerrainEl {
   return { id: uid(), type: 'terrain', brushTip: 'soft', brushSize: 120, softness: 0.65, ...common(), ...p };
 }
@@ -80,6 +93,8 @@ export function typeLabel(el: MapElement): string {
     case 'polygon': return 'Polygon Floor';
     case 'wallbox': return 'Wall Box';
     case 'wall': return 'Wall';
+    case 'wallpath': return el.smooth ? 'Curved Wall' : 'Wall Path';
+    case 'portal': return { door: 'Door', double: 'Double Door', window: 'Window', arch: 'Archway', gate: 'Portcullis', secret: 'Secret Door', opening: 'Opening' }[el.kind];
     case 'terrain': return 'Terrain Stroke';
     case 'stamp': return 'Object';
     case 'light': return 'Light';
@@ -91,7 +106,7 @@ export function typeLabel(el: MapElement): string {
 export function translateElement(el: MapElement, dx: number, dy: number): void {
   switch (el.type) {
     case 'wall': el.x1 += dx; el.y1 += dy; el.x2 += dx; el.y2 += dy; break;
-    case 'polygon': case 'terrain': for (const p of el.points) { p.x += dx; p.y += dy; } break;
+    case 'polygon': case 'terrain': case 'wallpath': for (const p of el.points) { p.x += dx; p.y += dy; } break;
     default: el.x += dx; el.y += dy;
   }
 }
@@ -137,6 +152,11 @@ export function elementBounds(el: MapElement, assets: AssetLookup): Rect {
       return { x, y, w: Math.abs(el.x2 - el.x1) + el.thickness, h: Math.abs(el.y2 - el.y1) + el.thickness };
     }
     case 'polygon': return boundsOfPoints(el.points);
+    case 'wallpath': {
+      const b = boundsOfPoints(flattenPath(el.points, el.closed, el.smooth)), t = el.thickness / 2;
+      return { x: b.x - t, y: b.y - t, w: b.w + el.thickness, h: b.h + el.thickness };
+    }
+    case 'portal': return boundsOfPoints(portalCorners(el));
     case 'terrain': {
       const b = boundsOfPoints(el.points);
       const r = el.brushSize / 2;
@@ -177,6 +197,11 @@ export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolea
     case 'box': return wx >= el.x && wx <= el.x + el.w && wy >= el.y && wy <= el.y + el.h;
     case 'wall': return pointToSegmentDist(wx, wy, el.x1, el.y1, el.x2, el.y2) <= Math.max(12, el.thickness) / 2 + tol;
     case 'polygon': return el.points.length >= 3 && pointInPolygon(wx, wy, el.points);
+    case 'wallpath': return distToPolyline(wx, wy, flattenPath(el.points, el.closed, el.smooth), el.closed) <= Math.max(12, el.thickness) / 2 + tol;
+    case 'portal': {
+      const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });
+      return Math.abs(l.x - el.x) <= el.w / 2 + tol && Math.abs(l.y - el.y) <= Math.max(10, el.thickness / 2) + tol;
+    }
     case 'terrain': {
       const r = el.brushSize / 2 + tol;
       return el.points.some((p) => Math.hypot(wx - p.x, wy - p.y) <= r);
@@ -221,6 +246,7 @@ export function occluderPaths(el: MapElement, assets: AssetLookup): OccluderPath
   switch (el.type) {
     case 'wall': return [{ pts: [{ x: el.x1, y: el.y1 }, { x: el.x2, y: el.y2 }], closed: false, kind: 'wall', height: h, owner: o }];
     case 'wallbox': return [{ pts: rectPts(el), closed: true, kind: 'wall', height: h, owner: o }];
+    case 'wallpath': return el.points.length >= 2 ? [{ pts: flattenPath(el.points, el.closed, el.smooth), closed: el.closed && el.points.length >= 3, kind: 'wall', height: h, owner: o }] : [];
     case 'box': return el.autoWall ? [{ pts: rectPts(el), closed: true, kind: 'wall', height: h, owner: o }] : [];
     case 'polygon': return el.autoWall && el.points.length >= 3 ? [{ pts: el.points, closed: true, kind: 'wall', height: h, owner: o }] : [];
     case 'stamp': {
@@ -237,20 +263,30 @@ const rectPts = (r: { x: number; y: number; w: number; h: number }): Pt[] => [
 export function collectScene(doc: MapDoc, assets: AssetLookup): { occluders: Occluder[]; lights: LightEl[] } {
   const occluders: Occluder[] = [];
   const lights: LightEl[] = [];
+  const cuts = collectCuts(doc);
   for (let l = doc.layers.length - 1; l >= 0; l--) {
     const layer = doc.layers[l];
     if (!layer.visible) continue;
     for (const el of layer.elements) {
       if (el.hidden) continue;
       if (el.type === 'light') { lights.push(el); continue; }
+      if (el.type === 'portal') {
+        const seg = portalBlocker(el);
+        if (seg && elevation(el) > 0) occluders.push({ x1: seg.a.x, y1: seg.a.y, x2: seg.b.x, y2: seg.b.y, height: elevation(el), owner: el.id, isStamp: false });
+        continue;
+      }
       for (const path of occluderPaths(el, assets)) {
         const n = path.closed ? path.pts.length : path.pts.length - 1;
         for (let i = 0; i < n; i++) {
           const a = path.pts[i], b = path.pts[(i + 1) % path.pts.length];
-          occluders.push({
-            x1: a.x, y1: a.y, x2: b.x, y2: b.y, height: path.height, owner: path.owner,
-            isStamp: path.kind === 'object', poly: path.kind === 'object' ? path.pts : undefined,
-          });
+          const isObj = path.kind === 'object';
+          const parts = isObj || !cuts.length ? [{ a, b }] : cutSegment(a, b, cuts);
+          for (const s of parts) {
+            occluders.push({
+              x1: s.a.x, y1: s.a.y, x2: s.b.x, y2: s.b.y, height: path.height, owner: path.owner,
+              isStamp: isObj, poly: isObj ? path.pts : undefined,
+            });
+          }
         }
       }
     }
@@ -259,6 +295,6 @@ export function collectScene(doc: MapDoc, assets: AssetLookup): { occluders: Occ
 }
 
 export function hasWallStroke(el: MapElement): boolean {
-  return el.type === 'wall' || el.type === 'wallbox'
+  return el.type === 'wall' || el.type === 'wallbox' || el.type === 'wallpath'
     || ((el.type === 'box' || el.type === 'polygon') && el.autoWall && el.wallThickness > 0);
 }

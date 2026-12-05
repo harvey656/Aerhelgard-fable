@@ -1,6 +1,8 @@
 import type { Editor } from '../core/editor';
 import type { MapElement } from '../core/types';
 import { stampCorners } from '../core/elements';
+import { flattenPath } from '../core/path';
+import { portalCorners } from '../core/portals';
 import { getHandles } from '../tools/handles';
 
 const ACCENT = '#3b99fc';
@@ -17,6 +19,8 @@ function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
     }
     case 'wall': ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); break;
     case 'polygon': el.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
+    case 'wallpath': flattenPath(el.points, el.closed, el.smooth).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); if (el.closed) ctx.closePath(); break;
+    case 'portal': portalCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'stamp': stampCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'terrain': {
       const r = el.brushSize / 2;
@@ -34,10 +38,17 @@ function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
 
 /** Editor chrome drawn on top of the map: light markers, selection outlines, transform handles. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number): void {
-  // Light bulbs are always visible so lights can be found and grabbed.
+  // Light bulbs and secret doors are always marked so they can be found and grabbed.
   for (const layer of ed.doc.layers) {
     if (!layer.visible) continue;
     for (const el of layer.elements) {
+      if (el.type === 'portal' && el.kind === 'secret' && !el.hidden) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(250,204,21,0.9)'; ctx.strokeStyle = '#0b3b52'; ctx.lineWidth = 1 / s;
+        ctx.beginPath(); ctx.arc(el.x, el.y, 5 / s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       if (el.type !== 'light' || el.hidden) continue;
       ctx.save();
       ctx.fillStyle = el.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / s;

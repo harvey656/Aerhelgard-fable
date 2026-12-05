@@ -4,6 +4,7 @@ import { elementBounds, findElement, pickElement, translateElement } from '../co
 import { DEG, clamp, unionRect, type Rect, nearestEdge, normalizeAngle, rectFromPoints, rectsIntersect } from '../core/geometry';
 import { constrainAngle, cursorForHandle, getHandles, hitHandle, isResizeKind, rectOf, resizeRect, type Handle, type RotRect } from './handles';
 import type { Pointer, Tool } from './types';
+import { alignPortal } from './portal';
 
 type Mode =
   | { kind: 'none' }
@@ -17,7 +18,7 @@ const ACCENT = '#3b99fc';
 function anchorOf(el: MapElement): Pt {
   switch (el.type) {
     case 'wall': return { x: el.x1, y: el.y1 };
-    case 'polygon': case 'terrain': return { x: el.points[0].x, y: el.points[0].y };
+    case 'polygon': case 'terrain': case 'wallpath': return { x: el.points[0].x, y: el.points[0].y };
     default: return { x: el.x, y: el.y };
   }
 }
@@ -49,6 +50,7 @@ export function createSelectTool(): Tool {
       const rotated = Math.abs(m.startRect.rot % 90) > 0.01; // no grid snap on rotated frames
       const r = resizeRect(m.startRect, k, rotated ? p.raw : pt, { proportional: p.shift });
       if (el.type === 'stamp') { el.x = r.cx; el.y = r.cy; el.w = r.w; el.h = r.h; }
+      else if (el.type === 'portal') { el.x = r.cx; el.y = r.cy; el.w = r.w; }
       else if (el.type === 'box' || el.type === 'wallbox') { el.x = r.cx - r.w / 2; el.y = r.cy - r.h / 2; el.w = r.w; el.h = r.h; }
     } else if (k === 'rotate' && el.type === 'stamp') {
       let deg = Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG + 90;
@@ -58,7 +60,7 @@ export function createSelectTool(): Tool {
       const other = k === 'p1' ? { x: o.x2, y: o.y2 } : { x: o.x1, y: o.y1 };
       const target = p.shift ? ed.snapPoint(constrainAngle(other, p.raw), p.free) : pt;
       if (k === 'p1') { el.x1 = target.x; el.y1 = target.y; } else { el.x2 = target.x; el.y2 = target.y; }
-    } else if (k === 'vertex' && el.type === 'polygon' && m.handle.index !== undefined) {
+    } else if (k === 'vertex' && (el.type === 'polygon' || el.type === 'wallpath') && m.handle.index !== undefined) {
       el.points[m.handle.index] = { x: pt.x, y: pt.y };
     } else if (k === 'radius' && el.type === 'light') {
       el.radius = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 20, 4000);
@@ -80,7 +82,7 @@ export function createSelectTool(): Tool {
       if (p.button === 2) { // right-click a polygon corner removes it
         const h = hitHandle(handlesFor(ed), p.raw.x, p.raw.y, ed.view.zoom);
         const el = ed.primary;
-        if (h?.kind === 'vertex' && el?.type === 'polygon' && el.points.length > 3 && h.index !== undefined) {
+        if (h?.kind === 'vertex' && (el?.type === 'polygon' || el?.type === 'wallpath') && el.points.length > (el.type === 'polygon' ? 3 : 2) && h.index !== undefined) {
           el.points.splice(h.index, 1);
           ed.commit();
         }
@@ -144,6 +146,7 @@ export function createSelectTool(): Tool {
           if (!el) continue;
           const c = structuredClone(orig);
           translateElement(c, dx, dy);
+          if (c.type === 'portal' && m.originals.size === 1) alignPortal(ed, c, p.free);
           Object.assign(el, c);
         }
         ed.touch();
@@ -172,8 +175,9 @@ export function createSelectTool(): Tool {
 
     dblclick(ed, p) {
       const el = ed.primary;
-      if (el?.type !== 'polygon') return;
-      const near = nearestEdge(p.raw, el.points);
+      if (el?.type === 'portal') { el.open = !el.open; ed.commit(); return; }
+      if (el?.type !== 'polygon' && el?.type !== 'wallpath') return;
+      const near = nearestEdge(p.raw, el.points, el.type === 'polygon' || el.closed);
       if (near.index >= 0 && near.dist * ed.view.zoom < 10) {
         el.points.splice(near.index + 1, 0, { x: p.world.x, y: p.world.y });
         ed.commit();

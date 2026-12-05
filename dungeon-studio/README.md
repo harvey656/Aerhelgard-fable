@@ -19,7 +19,8 @@ npm run test:e2e     # browser smoke test (Playwright)
 ## Features
 
 - Layers and groups: visibility, lock, opacity, blend modes, drag-to-reorder.
-- Tools: select/transform, rooms, polygons, walls, terrain brush, stamps, lights, eraser, pan.
+- Tools: select/transform, rooms (box, ellipse, polygon), walls (line, chain, curve), doors and windows, terrain brush, stamps, lights, measure, eraser, pan.
+- Portals: doors, double doors, windows, archways, portcullis, secret doors and openings. They glue to walls, cut the wall away, and let light through (closed doors block it). Exported to VTT as portals.
 - Selection: move, 8-handle resize, rotate, polygon vertex editing, wall endpoints, marquee, multi-select, nudge.
 - Lighting: dynamic point lights with wall and object shadows, sun, ambient colour. Shadow bitmaps are cached while panning and zooming.
 - Assets: procedural built-in textures, stamps and light presets; import images (drag and drop, auto-categorised, alpha contour tracing for shadows).

@@ -40,6 +40,26 @@ export interface WallEl extends ElementBase {
   x1: number; y1: number; x2: number; y2: number;
   assetId: string; thickness: number;
 }
+/** Multi-point wall: straight segments, or a smooth spline through the points. */
+export interface WallPathEl extends ElementBase {
+  type: 'wallpath';
+  points: Pt[];
+  closed: boolean;
+  smooth: boolean;
+  assetId: string; thickness: number;
+}
+export type PortalKind = 'door' | 'double' | 'window' | 'arch' | 'gate' | 'secret' | 'opening';
+/** An opening in a wall (door, window…). `w` runs along the wall, `thickness` across it. */
+export interface PortalEl extends ElementBase {
+  type: 'portal';
+  x: number; y: number; rotation: number;
+  w: number; thickness: number;
+  kind: PortalKind;
+  open: boolean;
+  flip: boolean;        // which side the door swings to
+  cutsWall: boolean;    // removes the wall under it (visuals, shadows, VTT line of sight)
+  color: string;
+}
 export interface TerrainPoint extends Pt { seed: number }
 export interface TerrainEl extends ElementBase {
   type: 'terrain';
@@ -57,7 +77,7 @@ export interface LightEl extends ElementBase {
   color: string; radius: number; intensity?: number;
 }
 
-export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | TerrainEl | StampEl | LightEl;
+export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | TerrainEl | StampEl | LightEl;
 export type ElementType = MapElement['type'];
 
 export interface Layer {
@@ -92,7 +112,7 @@ export interface MapDoc {
   layers: Layer[];      // index 0 = top of stack, drawn last
 }
 
-export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'stamp' | 'light' | 'eraser' | 'pan';
+export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'ellipse' | 'stamp' | 'light' | 'ruler' | 'eraser' | 'pan';
 
 export interface ToolOptions {
   brushTip: BrushTip;
@@ -103,6 +123,11 @@ export interface ToolOptions {
   defaultHeight: number;
   castShadow: boolean;
   stampRotation: number;
+  wallMode: 'line' | 'chain' | 'curve';
+  portalKind: PortalKind;
+  portalWidth: number;   // in grid squares
+  portalOpen: boolean;
+  portalFlip: boolean;
 }
 
 export interface ViewState {

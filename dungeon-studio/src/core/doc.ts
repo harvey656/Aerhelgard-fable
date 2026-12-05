@@ -1,4 +1,4 @@
-import type { BlendMode, Layer, MapDoc, MapElement, Pt, ShadowShape, Sunlight } from './types';
+import type { BlendMode, Layer, MapDoc, MapElement, PortalKind, Pt, ShadowShape, Sunlight } from './types';
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
@@ -102,7 +102,7 @@ export function normalizeElement(raw: unknown): MapElement | null {
     name: typeof r.name === 'string' ? r.name : undefined,
     hidden: r.hidden === true ? true : undefined,
     opacity: clamp(num(r.opacity, 100), 0, 100),
-    height: num(r.height, r.type === 'wall' || r.type === 'wallbox' ? 10 : 0),
+    height: num(r.height, r.type === 'wall' || r.type === 'wallbox' || r.type === 'wallpath' || r.type === 'portal' ? 10 : 0),
     dropShadow: bool(r.dropShadow, false),
     shadowBlur: clamp(num(r.shadowBlur, 12), 0, 100),
     blocksLight: bool(r.blocksLight, false),
@@ -111,6 +111,16 @@ export function normalizeElement(raw: unknown): MapElement | null {
     case 'box': return { ...base, type: 'box', x: num(r.x, 0), y: num(r.y, 0), w: num(r.w, 70), h: num(r.h, 70), assetId: str(r.assetId, 'tile_cobble'), wallAssetId: str(r.wallAssetId, 'wall_stone'), autoWall: bool(r.autoWall, false), wallThickness: num(r.wallThickness, 14) };
     case 'wallbox': return { ...base, type: 'wallbox', x: num(r.x, 0), y: num(r.y, 0), w: num(r.w, 70), h: num(r.h, 70), assetId: str(r.assetId, 'wall_stone'), thickness: num(r.thickness, 14) };
     case 'wall': return { ...base, type: 'wall', x1: num(r.x1, 0), y1: num(r.y1, 0), x2: num(r.x2, 70), y2: num(r.y2, 0), assetId: str(r.assetId, 'wall_stone'), thickness: num(r.thickness, 14) };
+    case 'wallpath': {
+      const pts = points(r.points);
+      if (pts.length < 2) return null;
+      return { ...base, type: 'wallpath', points: pts, closed: bool(r.closed, false) && pts.length >= 3, smooth: bool(r.smooth, false), assetId: str(r.assetId, 'wall_stone'), thickness: clamp(num(r.thickness, 14), 2, 80) };
+    }
+    case 'portal': {
+      const kinds = ['door', 'double', 'window', 'arch', 'gate', 'secret', 'opening'];
+      const kind = (kinds.includes(str(r.kind, 'door')) ? str(r.kind, 'door') : 'door') as PortalKind;
+      return { ...base, type: 'portal', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 70), 10, 1000), thickness: clamp(num(r.thickness, 14), 2, 80), kind, open: bool(r.open, false), flip: bool(r.flip, false), cutsWall: bool(r.cutsWall, true), color: color(r.color, '#8a5a2b') };
+    }
     case 'polygon': {
       const pts = points(r.points);
       if (pts.length < 3) return null;

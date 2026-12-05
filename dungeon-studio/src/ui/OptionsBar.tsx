@@ -1,7 +1,8 @@
 import type { BrushTip } from '../core/types';
+import { PORTAL_KINDS } from '../core/portals';
 import { useEditor, useTopics } from './hooks';
 import { Check, ColorField, IconButton, Select, Slider } from './controls';
-import { Magnet, Redo2, Undo2, Grid3x3, Lightbulb, ChevronsUp, ChevronsDown } from './icons';
+import { Spline, Waypoints, Minus, FlipHorizontal2, Magnet, Redo2, Undo2, Grid3x3, Lightbulb, ChevronsUp, ChevronsDown } from './icons';
 
 const TIPS: { value: BrushTip; label: string }[] = [
   { value: 'soft', label: 'Soft Airbrush' }, { value: 'hard', label: 'Hard Round' }, { value: 'splatter', label: 'Organic Splatter' },
@@ -27,7 +28,7 @@ export function OptionsBar() {
   const o = ed.options, t = ed.tool;
   const set = ed.setOption.bind(ed);
 
-  const wallish = t === 'box' || t === 'polygon';
+  const wallish = t === 'box' || t === 'polygon' || t === 'ellipse';
   return (
     <div class="optionsbar" role="toolbar" aria-label="Tool options">
       <div class="opt-group">
@@ -47,6 +48,21 @@ export function OptionsBar() {
         <div class="opt-group">
           <Check checked={o.autoWall} onChange={(v) => set('autoWall', v)} label="Auto-wall floor" title="Add a wall around the floor you draw" />
           {o.autoWall && <Slider label="Wall" value={o.wallThickness} min={4} max={40} format={(v) => `${v}px`} onCommit={(v) => set('wallThickness', v)} onLive={(v) => set('wallThickness', v)} width={150} />}
+        </div>
+      )}
+      {t === 'wall' && (
+        <div class="opt-group">
+          <IconButton title="Line" active={o.wallMode === 'line'} onClick={() => set('wallMode', 'line')}><Minus size={15} /></IconButton>
+          <IconButton title="Chain (click points · Enter or double-click to finish · click first point to close)" active={o.wallMode === 'chain'} onClick={() => set('wallMode', 'chain')}><Waypoints size={15} /></IconButton>
+          <IconButton title="Curve" active={o.wallMode === 'curve'} onClick={() => set('wallMode', 'curve')}><Spline size={15} /></IconButton>
+        </div>
+      )}
+      {t === 'portal' && (
+        <div class="opt-group">
+          <Select label="Type" value={o.portalKind} options={PORTAL_KINDS} onChange={(v) => set('portalKind', v)} width={130} />
+          <Slider label="Width" value={o.portalWidth} min={0.5} max={4} step={0.5} format={(v) => `${v} sq`} onCommit={(v) => set('portalWidth', v)} onLive={(v) => set('portalWidth', v)} width={150} />
+          <Check checked={o.portalOpen} onChange={(v) => set('portalOpen', v)} label="Open" />
+          <IconButton title="Flip swing (F)" active={o.portalFlip} onClick={() => set('portalFlip', !o.portalFlip)}><FlipHorizontal2 size={15} /></IconButton>
         </div>
       )}
       {(t === 'wall' || t === 'wallbox') && (

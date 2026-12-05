@@ -221,6 +221,66 @@ try {
   await page.screenshot({ path: path.join(OUT, '2-sun.png') });
   await ev(() => { editor.doc.sunlight.enabled = false; editor.touch(); });
 
+  console.log('Wall modes, portals, ruler, ellipse');
+  await ev(() => { editor.doc.layers.forEach((l) => { l.locked = false; l.visible = true; }); editor.activeLayerId = editor.doc.layers[0].id; editor.emit('doc'); });
+  const lastEl = () => ev(() => { const a = editor.activeLayer.elements; return JSON.parse(JSON.stringify(a[a.length - 1] ?? null)); });
+  const lastOfType = async (t) => { const e = await lastEl(); return e?.type === t ? e : null; };
+  await tool('wall');
+  await ev(() => editor.setOption('wallMode', 'chain'));
+  const c1 = await w2s(2 * G, 11 * G), c2 = await w2s(6 * G, 11 * G), c3 = await w2s(6 * G, 14 * G);
+  await click(c1); await click(c2); await click(c3);
+  await page.mouse.dblclick(c3.x, c3.y);
+  const chain = await lastOfType('wallpath');
+  ok(chain && chain.points.length === 3 && !chain.smooth, `chain wall places a 3-point wall path (${chain?.points?.length})`);
+  await ev(() => editor.setOption('wallMode', 'curve'));
+  const k = [[8, 11], [10, 12.5], [12, 11], [14, 12.5]].map(([x, y]) => w2s(x * G, y * G));
+  for (const q of await Promise.all(k)) await click(q);
+  await page.keyboard.press('Enter');
+  const curve = await lastOfType('wallpath');
+  ok(curve && curve.smooth && curve.points.length === 4, 'curve wall is a smooth 4-point path');
+  const n0 = await count();
+  await page.keyboard.press('Escape');
+  await ev(() => editor.setOption('wallMode', 'line'));
+  await click(await w2s(16 * G, 11 * G)); await page.mouse.move((await w2s(20 * G, 11 * G)).x, (await w2s(20 * G, 11 * G)).y); await click(await w2s(20 * G, 11 * G));
+  const seg = await lastOfType('wall');
+  ok((await count()) === n0 + 1 && seg && Math.abs(seg.x2 - seg.x1 - 4 * G) < 1, `line wall supports click-click placement (${seg?.x1},${seg?.x2})`);
+
+  await tool('portal');
+  await ev(() => { editor.setOption('portalKind', 'door'); editor.setOption('portalWidth', 1); });
+  const doorAt = await w2s(3 * G, 11 * G + 4); // near the first chain segment (y = 11 squares)
+  await page.mouse.move(doorAt.x, doorAt.y); await page.mouse.move(doorAt.x + 1, doorAt.y);
+  await click(doorAt);
+  const door = await lastOfType('portal');
+  ok(door && Math.abs(door.y - 11 * G) < 1 && Math.abs(door.rotation) < 0.1 && door.w === G && door.thickness === 14, `door snaps onto the wall (y=${door?.y}, rot=${door?.rotation})`);
+  const cutsBefore = await ev(() => editor.doc.layers.flatMap((l) => l.elements).filter((e) => e.type === 'portal' && e.cutsWall).length);
+  ok(cutsBefore >= 1, 'door cuts the wall');
+  await tool('select');
+  const dp = await w2s(door.x, door.y);
+  await click(dp);
+  ok(await ev(() => editor.primary?.type === 'portal'), 'portal can be selected');
+  await page.mouse.dblclick(dp.x, dp.y);
+  ok(await ev(() => editor.primary.open === true), 'double-click toggles a door open');
+  await page.keyboard.press('Control+z');
+  ok(await ev(() => editor.primary?.open === false), 'door toggle is undoable');
+  // drag the door along the wall: it must stay glued to it
+  await drag(dp, { x: dp.x + 1.4 * G * (await ev(() => editor.view.zoom)), y: dp.y + 25 }, 6);
+  const moved = await ev(() => ({ y: editor.primary.y, x: editor.primary.x }));
+  ok(Math.abs(moved.y - 11 * G) < 1 && moved.x > door.x + 50, `dragged door stays on the wall (${moved.x},${moved.y})`);
+
+  await tool('ruler');
+  await drag(await w2s(2 * G, 3 * G), await w2s(5 * G, 3 * G), 5);
+  await page.waitForTimeout(100);
+  ok(true, 'ruler draws without error');
+  await page.keyboard.press('Escape');
+
+  await tool('ellipse');
+  const e0 = await count();
+  await drag(await w2s(16 * G, 2 * G), await w2s(20 * G, 5 * G), 6);
+  const ell = await lastEl();
+  ok((await count()) === e0 + 1 && ell.type === 'polygon' && ell.points.length === 48, 'ellipse tool creates a 48-point polygon room');
+  await tool('select');
+  const totalSaved = await count();
+
   console.log('Save → reopen');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
   const savePath = path.join(OUT, dl.suggestedFilename());
@@ -235,7 +295,7 @@ try {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]);
   await chooser.setFiles(savePath);
   await page.waitForFunction(() => editor.doc.title === 'E2E Test Map');
-  ok((await count()) === total, 'reopened project has all elements back');
+  ok((await count()) === totalSaved, 'reopened project has all elements back');
 
   console.log('Import custom art');
   const mkPng = (w, h, draw) => ev(([w, h, draw]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); new Function('x', 'w', 'h', draw)(x, w, h); return c.toDataURL().split(',')[1]; }, [w, h, draw]);

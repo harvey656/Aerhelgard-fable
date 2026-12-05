@@ -15,6 +15,7 @@ export interface RotRect { cx: number; cy: number; w: number; h: number; rot: nu
 export function rectOf(el: MapElement): RotRect | null {
   if (el.type === 'box' || el.type === 'wallbox') return { cx: el.x + el.w / 2, cy: el.y + el.h / 2, w: el.w, h: el.h, rot: 0 };
   if (el.type === 'stamp') return { cx: el.x, cy: el.y, w: el.w, h: el.h, rot: el.rotation || 0 };
+  if (el.type === 'portal') return { cx: el.x, cy: el.y, w: el.w, h: el.thickness, rot: el.rotation || 0 };
   return null;
 }
 
@@ -25,6 +26,7 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
     const rot = r.rot * DEG;
     const out: Handle[] = [];
     for (const [kind, [dx, dy]] of Object.entries(DIR)) {
+      if (el.type === 'portal' && kind !== 'e' && kind !== 'w') continue; // width only
       const p = rotatePoint({ x: (dx * r.w) / 2, y: (dy * r.h) / 2 }, rot);
       out.push({ kind: kind as HandleKind, x: r.cx + p.x, y: r.cy + p.y });
     }
@@ -36,7 +38,7 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
   }
   switch (el.type) {
     case 'wall': return [{ kind: 'p1', x: el.x1, y: el.y1 }, { kind: 'p2', x: el.x2, y: el.y2 }];
-    case 'polygon': return el.points.map((p, i) => ({ kind: 'vertex' as const, x: p.x, y: p.y, index: i }));
+    case 'polygon': case 'wallpath': return el.points.map((p, i) => ({ kind: 'vertex' as const, x: p.x, y: p.y, index: i }));
     case 'light': return [{ kind: 'radius', x: el.x + el.radius, y: el.y }];
     default: return [];
   }

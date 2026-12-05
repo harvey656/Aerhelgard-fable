@@ -2,6 +2,7 @@ import type { MapElement, ShadowShape } from '../../core/types';
 import { useEditor, useTopics } from '../hooks';
 import { Check, ColorField, NumField, Select, Slider } from '../controls';
 import { findElement, typeLabel } from '../../core/elements';
+import { PORTAL_DEFAULTS, PORTAL_KINDS } from '../../core/portals';
 
 const SHAPES: { value: ShadowShape; label: string }[] = [
   { value: 'auto', label: 'Auto (from asset)' }, { value: 'rect', label: 'Rotated Box' }, { value: 'circle', label: 'Circular / Pillar' }, { value: 'custom', label: 'Polygon / Alpha' },
@@ -10,7 +11,7 @@ const SHAPES: { value: ShadowShape; label: string }[] = [
 function pos(el: MapElement) {
   switch (el.type) {
     case 'wall': return { x: el.x1, y: el.y1 };
-    case 'polygon': case 'terrain': return { x: el.points[0].x, y: el.points[0].y };
+    case 'polygon': case 'terrain': case 'wallpath': return { x: el.points[0].x, y: el.points[0].y };
     default: return { x: el.x, y: el.y };
   }
 }
@@ -19,7 +20,7 @@ function setPos(el: MapElement, nx: number | null, ny: number | null) {
   const dx = nx === null ? 0 : nx - p.x, dy = ny === null ? 0 : ny - p.y;
   switch (el.type) {
     case 'wall': el.x1 += dx; el.x2 += dx; el.y1 += dy; el.y2 += dy; break;
-    case 'polygon': case 'terrain': for (const pt of el.points) { pt.x += dx; pt.y += dy; } break;
+    case 'polygon': case 'terrain': case 'wallpath': for (const pt of el.points) { pt.x += dx; pt.y += dy; } break;
     default: el.x += dx; el.y += dy;
   }
 }
@@ -42,7 +43,7 @@ export function InspectorPanel() {
   return (
     <section class="panel inspector" aria-label="Properties inspector">
       <div class="panel-header">
-        <span>Properties &amp; FX Inspector</span>
+        <span>Properties</span>
         <span class={`badge ${el ? 'on' : ''}`}>{many ? `${els.length} items` : el ? el.type.toUpperCase() : 'No selection'}</span>
       </div>
       {!el ? (
@@ -70,9 +71,32 @@ export function InspectorPanel() {
             <Slider label="Rotation" value={Math.round(el.rotation || 0)} min={0} max={359} format={(v) => `${v}°`}
               onLive={(v) => edit((e) => { if (e.type === 'stamp') e.rotation = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'stamp') e.rotation = v; })} />
           )}
-          {!many && (el.type === 'wall' || el.type === 'wallbox') && (
+          {!many && (el.type === 'wall' || el.type === 'wallbox' || el.type === 'wallpath') && (
             <Slider label="Thickness" value={el.thickness} min={4} max={60} format={(v) => `${v}px`}
-              onLive={(v) => edit((e) => { if (e.type === 'wall' || e.type === 'wallbox') e.thickness = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'wall' || e.type === 'wallbox') e.thickness = v; })} />
+              onLive={(v) => edit((e) => { if (e.type === 'wall' || e.type === 'wallbox' || e.type === 'wallpath') e.thickness = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'wall' || e.type === 'wallbox' || e.type === 'wallpath') e.thickness = v; })} />
+          )}
+          {!many && el.type === 'wallpath' && (
+            <div class="row">
+              <Check checked={el.smooth} onChange={(v) => edit((e) => { if (e.type === 'wallpath') e.smooth = v; })} label="Curved" />
+              <Check checked={el.closed} onChange={(v) => edit((e) => { if (e.type === 'wallpath') e.closed = v && e.points.length >= 3; })} label="Closed" />
+            </div>
+          )}
+          {!many && el.type === 'portal' && (
+            <>
+              <Select label="Type" value={el.kind} width={150} options={PORTAL_KINDS}
+                onChange={(v) => edit((e) => { if (e.type === 'portal') { const d = PORTAL_DEFAULTS[v]; e.kind = v; e.cutsWall = d.cutsWall; e.blocksLight = d.blocksLight; e.color = d.color; } })} />
+              <div class="row">
+                <NumField label="W" value={Math.round(el.w)} min={10} onCommit={(v) => edit((e) => { if (e.type === 'portal') e.w = v; })} width={70} />
+                <NumField label="Rot" value={Math.round(el.rotation)} onCommit={(v) => edit((e) => { if (e.type === 'portal') e.rotation = v; })} width={70} suffix="°" />
+              </div>
+              <div class="row">
+                <Check checked={el.open} onChange={(v) => edit((e) => { if (e.type === 'portal') e.open = v; })} label="Open" />
+                <Check checked={el.flip} onChange={(v) => edit((e) => { if (e.type === 'portal') e.flip = v; })} label="Flip" />
+              </div>
+              <Check checked={el.cutsWall} onChange={(v) => edit((e) => { if (e.type === 'portal') e.cutsWall = v; })} label="Cuts wall" />
+              <Check checked={el.blocksLight} onChange={(v) => edit((e) => { e.blocksLight = v; })} label="Blocks light when closed" />
+              <ColorField label="Color" value={el.color} onLive={(v) => edit((e) => { if (e.type === 'portal') e.color = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'portal') e.color = v; })} />
+            </>
           )}
           {(el.type === 'box' || el.type === 'polygon') && !many && (
             <>
@@ -96,7 +120,6 @@ export function InspectorPanel() {
             onLive={(v) => edit((e) => { e.opacity = v; }, false)} onCommit={(v) => edit((e) => { e.opacity = v; })} />
           <Slider label="Elevation" value={el.height} min={0} max={30} step={0.5} format={(v) => `${v} ft`}
             onLive={(v) => edit((e) => { e.height = v; }, false)} onCommit={(v) => edit((e) => { e.height = v; })} />
-          <div class="note">Higher elements draw above lower ones and cast longer shadows.</div>
 
           {el.type === 'light' && !many && (
             <div class="group">
@@ -109,7 +132,7 @@ export function InspectorPanel() {
             </div>
           )}
 
-          {el.type !== 'light' && (
+          {el.type !== 'light' && el.type !== 'portal' && (
             <div class="group">
               <div class="group-title">Shadows &amp; Occlusion</div>
               <Check checked={el.dropShadow} onChange={(v) => edit((e) => { e.dropShadow = v; })} label="Contact shadow" />

@@ -1,6 +1,7 @@
 import type { MapDoc, Pt } from '../core/types';
 import { hexToRgb, DEG, rotatePoint } from '../core/geometry';
 import { occluderPaths, type AssetLookup } from '../core/elements';
+import { collectCuts, cutPolyline } from '../core/portals';
 
 /** Universal VTT (.dd2vtt / .uvtt) — read by Foundry (via module), Roll20 Pro tools, Fantasy Grounds, Arkenforge, etc. */
 export interface UniversalVTT {
@@ -27,6 +28,7 @@ export function buildUvtt(doc: MapDoc, assets: AssetLookup, ppi: number, imageBa
   const los: Pt[][] = [], objLos: Pt[][] = [];
   const portals: UniversalVTT['portals'] = [];
   const lights: UniversalVTT['lights'] = [];
+  const cuts = collectCuts(doc);
 
   for (let li = doc.layers.length - 1; li >= 0; li--) {
     const layer = doc.layers[li];
@@ -35,6 +37,18 @@ export function buildUvtt(doc: MapDoc, assets: AssetLookup, ppi: number, imageBa
       if (el.hidden) continue;
       if (el.type === 'light') {
         lights.push({ position: toGrid(el), range: r2(el.radius / g), intensity: r2(el.intensity ?? 1), color: argb(el.color), shadows: true });
+        continue;
+      }
+      if (el.type === 'portal') {
+        // Windows and openings don't block movement-sight in a way VTTs model; doors/gates/secret doors are portals.
+        if (el.kind === 'window' || el.kind === 'arch' || el.kind === 'opening') continue;
+        const rot = (el.rotation || 0) * DEG;
+        const a = rotatePoint({ x: -el.w / 2, y: 0 }, rot), b = rotatePoint({ x: el.w / 2, y: 0 }, rot);
+        portals.push({
+          position: toGrid(el),
+          bounds: [toGrid({ x: el.x + a.x, y: el.y + a.y }), toGrid({ x: el.x + b.x, y: el.y + b.y })],
+          rotation: r2(rot), closed: !el.open, freestanding: false,
+        });
         continue;
       }
       if (el.type === 'stamp' && assets.get(el.assetId)?.isDoor) {
@@ -48,9 +62,13 @@ export function buildUvtt(doc: MapDoc, assets: AssetLookup, ppi: number, imageBa
         continue;
       }
       for (const path of occluderPaths(el, assets)) {
+        if (path.kind === 'wall') {
+          for (const run of cutPolyline(path.pts, path.closed, cuts)) los.push(run.map(toGrid));
+          continue;
+        }
         const pts = path.pts.map(toGrid);
         if (path.closed) pts.push(pts[0]);
-        (path.kind === 'wall' ? los : objLos).push(pts);
+        objLos.push(pts);
       }
     }
   }
