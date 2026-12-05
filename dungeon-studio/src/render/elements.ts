@@ -1,7 +1,7 @@
 import type { Layer, MapDoc, MapElement, PortalEl } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { DEG } from '../core/geometry';
-import { elevation, elementBounds, hasWallStroke, sortedByHeight } from '../core/elements';
+import { elevation, elementBounds, hasWallStroke } from '../core/elements';
 import { flattenPath } from '../core/path';
 import { portalCorners } from '../core/portals';
 import { rectsIntersect, boundsOfPoints } from '../core/geometry';
@@ -54,8 +54,9 @@ function applyDropShadow(ctx: CanvasRenderingContext2D, el: MapElement) {
   ctx.shadowOffsetY = 3.5 * k;
 }
 
+let solidStroke: string | null = null;
 function strokeWall(ctx: CanvasRenderingContext2D, assets: AssetLibrary, assetId: string | undefined, width: number) {
-  ctx.strokeStyle = assets.pattern(assetId) ?? FALLBACK_WALL;
+  ctx.strokeStyle = solidStroke ?? assets.pattern(assetId) ?? FALLBACK_WALL;
   ctx.lineWidth = width;
 }
 
@@ -179,26 +180,15 @@ function strokeWallOf(ctx: CanvasRenderingContext2D, el: MapElement, assets: Ass
   ctx.restore();
 }
 
-/** Walls are re-stroked over shadows and light so masonry tops stay crisp. */
-export function drawWallCaps(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
+/** Paints every wall top as solid white; used to mask lighting that only applies to wall tops. */
+export function drawWallMask(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
+  solidStroke = '#ffffff';
   for (let l = doc.layers.length - 1; l >= 0; l--) {
     const layer = doc.layers[l];
     if (!layer.visible) continue;
-    for (const el of layer.elements) {
-      if (!el.hidden && el.blocksLight && hasWallStroke(el)) strokeWallOf(ctx, el, assets);
-    }
+    for (const el of layer.elements) if (!el.hidden && hasWallStroke(el)) strokeWallOf(ctx, el, assets);
   }
-}
-
-/** Used by the sun pass to put objects back on top of their own cast shadows. */
-export function drawStamps(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
-  for (let l = doc.layers.length - 1; l >= 0; l--) {
-    const layer = doc.layers[l];
-    if (!layer.visible) continue;
-    for (const el of sortedByHeight(layer.elements)) {
-      if (!el.hidden && el.type === 'stamp') drawElement(ctx, { ...el, dropShadow: false }, assets);
-    }
-  }
+  solidStroke = null;
 }
 
 /** Labels that float above lighting; drawn after the light pass. */

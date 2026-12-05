@@ -153,6 +153,8 @@ export function InspectorPanel() {
                 onLive={(v) => edit((e) => { if (e.type === 'light') e.radius = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'light') e.radius = v; })} />
               <Slider label="Intensity" value={Math.round((el.intensity ?? 1) * 100)} min={0} max={200} format={(v) => `${v}%`}
                 onLive={(v) => edit((e) => { if (e.type === 'light') e.intensity = v / 100; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'light') e.intensity = v / 100; })} />
+              <Slider label="Source size" value={el.size ?? 10} min={0} max={60} format={(v) => `${v}px`}
+                onLive={(v) => edit((e) => { if (e.type === 'light') e.size = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'light') e.size = v; })} />
             </div>
           )}
 

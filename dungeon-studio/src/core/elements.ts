@@ -85,7 +85,7 @@ export function makeStamp(p: Partial<StampEl> & Pick<StampEl, 'x' | 'y' | 'asset
   return { id: uid(), type: 'stamp', w: 70, h: 70, rotation: 0, shadowShape: 'auto', ...common({ height: 5, dropShadow: true, blocksLight: true }), ...p };
 }
 export function makeLight(p: Partial<LightEl> & Pick<LightEl, 'x' | 'y'>): LightEl {
-  return { id: uid(), type: 'light', color: '#ff9838', radius: 280, intensity: 1, ...common({ height: 7 }), ...p };
+  return { id: uid(), type: 'light', color: '#ff9838', radius: 280, intensity: 1, size: 10, ...common({ height: 7 }), ...p };
 }
 
 export function cloneElement<T extends MapElement>(el: T, newId = true): T {

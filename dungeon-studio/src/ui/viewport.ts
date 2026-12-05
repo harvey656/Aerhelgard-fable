@@ -1,5 +1,6 @@
 import type { Editor } from '../core/editor';
 import { renderScene } from '../render/scene';
+import { setLightingInteractive } from '../render/lighting';
 import { layersOfLevel } from '../core/levels';
 import { drawOverlay } from '../render/overlay';
 import type { Pointer } from '../tools';
@@ -99,6 +100,7 @@ export class ViewportController {
   }
 
   private onDown = (e: PointerEvent) => {
+    setLightingInteractive(true);
     this.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -146,6 +148,7 @@ export class ViewportController {
   };
 
   private onUp = (e: PointerEvent) => {
+    if (this.pointers.size <= 1) { setLightingInteractive(false); this.schedule(); }
     this.pointers.delete(e.pointerId);
     if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
     if (this.pinch) { if (this.pointers.size < 2) this.pinch = null; return; }

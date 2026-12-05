@@ -122,6 +122,18 @@ export function LightingBar() {
       <ColorField label="Ambient" value={d.ambientColor} onLive={(v) => { d.ambientColor = v; live(); }} onCommit={(v) => { d.ambientColor = v; ed.commit(); }} />
       <Slider label="Darkness" value={Math.round(d.ambientDarkness * 100)} min={0} max={95} format={(v) => `${v}%`}
         onLive={(v) => { d.ambientDarkness = v / 100; live(); }} onCommit={(v) => { d.ambientDarkness = v / 100; ed.commit(); }} width={180} />
+      <Select label="Mode" value={d.lighting.mode} options={[{ value: 'fast', label: 'Fast' }, { value: 'raytraced', label: 'Ray traced' }]}
+        onChange={(v) => { d.lighting.mode = v as typeof d.lighting.mode; ed.commit(); }} width={120} />
+      {d.lighting.mode === 'raytraced' && (
+        <>
+          <Select label="Quality" value={d.lighting.quality} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'ultra', label: 'Ultra' }]}
+            onChange={(v) => { d.lighting.quality = v as typeof d.lighting.quality; ed.commit(); }} width={100} />
+          <Slider label="Bounce" value={Math.round(d.lighting.bounce * 100)} min={0} max={100} format={(v) => `${v}%`}
+            onLive={(v) => { d.lighting.bounce = v / 100; live(); }} onCommit={(v) => { d.lighting.bounce = v / 100; ed.commit(); }} width={120} />
+        </>
+      )}
+      <Slider label="Glow" value={Math.round(d.lighting.glow * 100)} min={0} max={100} format={(v) => `${v}%`}
+        onLive={(v) => { d.lighting.glow = v / 100; live(); }} onCommit={(v) => { d.lighting.glow = v / 100; ed.commit(); }} width={120} />
       <div class="opt-sep" />
       <Check checked={sun.enabled} onChange={(v) => { sun.enabled = v; ed.commit(); }} label="Sun" title="Outdoor directional sunlight and shadows" />
       {sun.enabled && (

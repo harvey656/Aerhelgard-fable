@@ -203,7 +203,7 @@ function lightTool(): Tool {
       if (p.button !== 0 || !layerOk(ed)) return;
       const a = ed.assets.get(ed.selectedAsset.lights);
       ed.addElement(makeLight({
-        x: p.world.x, y: p.world.y, color: a?.color ?? '#ff9838', radius: a?.radius ?? 280,
+        x: p.world.x, y: p.world.y, color: a?.color ?? '#ff9838', radius: a?.radius ?? 280, size: a?.lightSize ?? 10,
         height: Math.max(1, ed.options.defaultHeight || 7),
       }));
     },

@@ -1,5 +1,5 @@
 import { PORTAL_DEFAULTS } from './portals';
-import type { LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
+import type { LightingSettings, LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
@@ -12,6 +12,10 @@ export const FORMAT_VERSION = 2;
 export const defaultSunlight = (): Sunlight => ({
   enabled: false, color: '#fff1c2', intensity: 0.55, angle: 135, shadowLength: 85,
 });
+
+export function defaultLighting(): LightingSettings {
+  return { mode: 'raytraced', quality: 'medium', glow: 0.5, bounce: 0 };
+}
 
 export function newLayer(name: string, group: string, elements: MapElement[] = []): Layer {
   return { id: uid('lyr'), name, group, visible: true, locked: false, opacity: 100, blendMode: 'source-over', elements };
@@ -28,8 +32,9 @@ export function createDoc(opts: { title?: string; cols?: number; rows?: number; 
     title: opts.title?.trim() || 'Untitled Battlemap',
     cols, rows, gridSize,
     gridColor: '#ffffff', gridOpacity: 0.16,
-    ambientColor: '#090d1e', ambientDarkness: 0.45,
+    ambientColor: '#0a0e1c', ambientDarkness: 0.6,
     sunlight: defaultSunlight(),
+    lighting: defaultLighting(),
     layers: [
       newLayer('Dynamic Lights', 'Lighting & FX'),
       newLayer('Objects & Tokens', 'Dungeon Props'),
@@ -141,7 +146,7 @@ export function normalizeElement(raw: unknown): MapElement | null {
       const ss = str(r.shadowShape, 'auto') as ShadowShape;
       return { ...base, type: 'stamp', x: num(r.x, 0), y: num(r.y, 0), w: clamp(num(r.w, 70), 1, 5000), h: clamp(num(r.h, 70), 1, 5000), rotation: num(r.rotation, 0), assetId: str(r.assetId, ''), shadowShape: SHADOW.includes(ss) ? ss : 'auto' };
     }
-    case 'light': return { ...base, type: 'light', x: num(r.x, 0), y: num(r.y, 0), color: color(r.color, '#ff9838'), radius: clamp(num(r.radius, 280), 10, 4000), intensity: clamp(num(r.intensity, 1), 0, 2) };
+    case 'light': return { ...base, type: 'light', x: num(r.x, 0), y: num(r.y, 0), color: color(r.color, '#ff9838'), radius: clamp(num(r.radius, 280), 10, 4000), intensity: clamp(num(r.intensity, 1), 0, 2), size: clamp(num(r.size, 10), 0, 200) };
     default: return null;
   }
 }
@@ -170,6 +175,7 @@ export function normalizeDoc(raw: unknown): MapDoc {
   if (!Array.isArray(layersRaw)) throw new Error('Document has no layers.');
   const base = createDoc();
   const sun = (r.sunlight && typeof r.sunlight === 'object' ? r.sunlight : {}) as Record<string, unknown>;
+  const lit = (r.lighting && typeof r.lighting === 'object' ? r.lighting : {}) as Record<string, unknown>;
   const gridSize = clamp(num(r.gridSize, DEFAULT_GRID), 20, 300);
   const doc: MapDoc = {
     title: str(r.title ?? r.mapTitle, 'Untitled Battlemap').replace(/\.dps(\.json)?$/i, ''),
@@ -180,6 +186,11 @@ export function normalizeDoc(raw: unknown): MapDoc {
     gridOpacity: clamp(num(r.gridOpacity, base.gridOpacity), 0, 1),
     ambientColor: color(r.ambientColor, base.ambientColor),
     ambientDarkness: clamp(num(r.ambientDarkness, base.ambientDarkness), 0, 1),
+    lighting: {
+      mode: (['fast', 'raytraced'].includes(str(lit.mode, '')) ? str(lit.mode, '') : 'fast') as LightingSettings['mode'],
+      quality: (['low', 'medium', 'high', 'ultra'].includes(str(lit.quality, '')) ? str(lit.quality, '') : 'medium') as LightingSettings['quality'],
+      glow: clamp(num(lit.glow, 0.5), 0, 1), bounce: clamp(num(lit.bounce, 0), 0, 1),
+    },
     sunlight: {
       enabled: bool(sun.enabled, false), color: color(sun.color, '#fff1c2'),
       intensity: clamp(num(sun.intensity, 0.55), 0, 1), angle: num(sun.angle, 135), shadowLength: clamp(num(sun.shadowLength, 85), 0, 500),

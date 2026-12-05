@@ -92,6 +92,7 @@ export interface LightEl extends ElementBase {
   type: 'light';
   x: number; y: number;
   color: string; radius: number; intensity?: number;
+  size?: number;         // physical size of the source in px; drives shadow softness in ray-traced mode
 }
 
 export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | LabelEl | TerrainEl | StampEl | LightEl;
@@ -119,6 +120,15 @@ export interface Sunlight {
 /** A floor of the map. The active level's layers live in `MapDoc.layers`; the others are stored here. */
 export interface Level { id: string; name: string; layers: Layer[] }
 
+export type LightingMode = 'fast' | 'raytraced';
+export type LightingQuality = 'low' | 'medium' | 'high' | 'ultra';
+export interface LightingSettings {
+  mode: LightingMode;
+  quality: LightingQuality;
+  glow: number;     // 0..1 bright core around light sources
+  bounce: number;   // 0..1 soft indirect light (ray traced only)
+}
+
 export interface MapDoc {
   title: string;
   cols: number;
@@ -129,6 +139,7 @@ export interface MapDoc {
   ambientColor: string;
   ambientDarkness: number; // 0..1
   sunlight: Sunlight;
+  lighting: LightingSettings;
   layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last
   levels?: Level[];     // absent on single-level maps; the entry for `activeLevel` is stale by design
   activeLevel?: number;

@@ -1,4 +1,4 @@
-import type { MapDoc, MapElement } from '../core/types';
+import type { LightingQuality, MapDoc, MapElement } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { collectScene, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
@@ -14,6 +14,8 @@ export interface SceneOptions {
   backdrop: boolean;
   /** Live viewport (cache + cull) vs. export (exact scale, everything drawn). Defaults to `backdrop`. */
   live?: boolean;
+  /** Overrides the document's lighting quality (exports can render at ultra). */
+  lightingQuality?: LightingQuality;
   /** Which labels to draw: everything (editor), only player-facing ones, or none (exports). */
   labels?: 'all' | 'public' | 'none';
   /** Layers of another level drawn faintly underneath (live view only). */
@@ -87,7 +89,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
 
   if (opts.showLighting) {
     const { occluders, lights } = collectScene(doc, assets);
-    renderLighting(ctx, doc, assets, lights, occluders, opts.live ?? opts.backdrop);
+    renderLighting(ctx, doc, assets, lights, occluders, opts.live ?? opts.backdrop, opts.lightingQuality);
   }
   if (opts.showGrid) drawGrid(ctx, doc);
   if ((opts.labels ?? 'all') !== 'none') drawTopLabels(ctx, doc);

@@ -428,19 +428,19 @@ export function buildTileAssets(): Asset[] {
 
 export function buildLightAssets(): Asset[] {
   const defs = [
-    { id: 'light_torch', name: 'Warm Wall Torch', color: '#ff9838', radius: 280 },
-    { id: 'light_candle', name: 'Candle Glow', color: '#ffc46b', radius: 150 },
-    { id: 'light_arcane', name: 'Arcane Eldritch Glow', color: '#38bdf8', radius: 260 },
-    { id: 'light_necrotic', name: 'Necrotic Fel Brazier', color: '#4ade80', radius: 240 },
-    { id: 'light_hellfire', name: 'Crimson Hellfire', color: '#f43f5e', radius: 320 },
-    { id: 'light_moon', name: 'Pale Moonbeam', color: '#c7d2fe', radius: 380 },
+    { id: 'light_torch', name: 'Warm Wall Torch', color: '#ff9838', radius: 280, size: 9 },
+    { id: 'light_candle', name: 'Candle Glow', color: '#ffc46b', radius: 150, size: 4 },
+    { id: 'light_arcane', name: 'Arcane Eldritch Glow', color: '#38bdf8', radius: 260, size: 12 },
+    { id: 'light_necrotic', name: 'Necrotic Fel Brazier', color: '#4ade80', radius: 240, size: 14 },
+    { id: 'light_hellfire', name: 'Crimson Hellfire', color: '#f43f5e', radius: 320, size: 18 },
+    { id: 'light_moon', name: 'Pale Moonbeam', color: '#c7d2fe', radius: 380, size: 40 },
   ];
   return defs.map((d) => {
     const [c, ctx] = canvas(64, 64);
     const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
     g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, d.color); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
-    return { id: d.id, name: d.name, category: 'lights', folder: 'Torches & Arcane Lights', builtin: true, color: d.color, radius: d.radius, image: c, thumbUrl: c.toDataURL() } satisfies Asset;
+    return { id: d.id, name: d.name, category: 'lights', folder: 'Torches & Arcane Lights', builtin: true, color: d.color, radius: d.radius, lightSize: d.size, image: c, thumbUrl: c.toDataURL() } satisfies Asset;
   });
 }
 

@@ -21,7 +21,7 @@ export interface Asset {
   /** Tiles & walls: world px covered by one repeat of the texture. */
   tileSize?: number;
   /** Lights. */
-  color?: string; radius?: number;
+  color?: string; radius?: number; lightSize?: number;
   /** Imported assets keep their source data URL so projects are self-contained. */
   src?: string;
 }
@@ -30,5 +30,5 @@ export interface Asset {
 export interface SerializedAsset {
   id: string; name: string; category: AssetCategory; folder: string; src: string;
   w?: number; h?: number; defaultHeight?: number; blocksLight?: boolean; shadowShape?: ShadowShape;
-  contour?: Pt[] | null; isDoor?: boolean; tileSize?: number; color?: string; radius?: number;
+  contour?: Pt[] | null; isDoor?: boolean; tileSize?: number; color?: string; radius?: number; lightSize?: number;
 }
