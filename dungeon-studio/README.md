@@ -18,9 +18,10 @@ npm run test:e2e     # browser smoke test (Playwright)
 
 ## Features
 
-- Levels: multiple floors per map, shown as tabs next to the map title. PgUp/PgDn switches, Shift-click + duplicates the current level, the level below shows faintly underneath, and export picks a level.
+- Levels: multiple floors per map, shown as tabs next to the map title. PgUp/PgDn switches, Shift-click + duplicates the current level, the level below shows faintly underneath, and export picks a level or all levels (one PNG or .dd2vtt per level, since Universal VTT has no multi-level concept).
 - Layers and groups: visibility, lock, opacity, blend modes, drag-to-reorder.
 - Tools: select/transform, rooms (box, ellipse, polygon), walls (line, chain, curve), doors and windows, terrain brush, stamps, lights, measure, eraser, pan.
+- Labels: click to place and type in place (Enter finishes, double-click edits). Font, size, colour, outline, rotation; "above lighting" keeps them readable in the dark; "GM only" labels never export.
 - Portals: doors, double doors, windows, archways, portcullis, secret doors and openings. They glue to walls, cut the wall away, and let light through (closed doors block it). Each has art styles (wood, iron-banded, iron, stone doors; glass, barred, shuttered windows). Exported to VTT as portals.
 - Selection: move, 8-handle resize, rotate, polygon vertex editing, wall endpoints, marquee, multi-select, nudge.
 - Lighting: dynamic point lights with wall and object shadows, sun, ambient colour. Shadow bitmaps are cached while panning and zooming.

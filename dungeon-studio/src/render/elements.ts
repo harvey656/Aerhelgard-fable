@@ -6,6 +6,7 @@ import { flattenPath } from '../core/path';
 import { portalCorners } from '../core/portals';
 import { rectsIntersect, boundsOfPoints } from '../core/geometry';
 import { drawPortal } from './portal';
+import { drawLabel, type LabelMode } from './label';
 import { drawTerrain } from './terrain';
 import { scaleOf } from './surface';
 
@@ -38,6 +39,9 @@ function pathTo(ctx: CanvasRenderingContext2D, pts: { x: number; y: number }[], 
   pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   if (closed) ctx.closePath();
 }
+
+let labelMode: LabelMode = 'all';
+export function setLabelMode(m: LabelMode): void { labelMode = m; }
 
 function applyDropShadow(ctx: CanvasRenderingContext2D, el: MapElement) {
   const z = elevation(el);
@@ -127,6 +131,7 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
       break;
     }
     case 'portal': drawPortal(ctx, el); break;
+    case 'label': if (!el.aboveLight) drawLabel(ctx, el, labelMode); break;
     case 'stamp': {
       const a = assets.get(el.assetId);
       ctx.translate(el.x, el.y);
@@ -193,6 +198,18 @@ export function drawStamps(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: A
     for (const el of sortedByHeight(layer.elements)) {
       if (!el.hidden && el.type === 'stamp') drawElement(ctx, { ...el, dropShadow: false }, assets);
     }
+  }
+}
+
+/** Labels that float above lighting; drawn after the light pass. */
+export function drawTopLabels(ctx: CanvasRenderingContext2D, doc: MapDoc): void {
+  for (let l = doc.layers.length - 1; l >= 0; l--) {
+    const layer = doc.layers[l];
+    if (!layer.visible) continue;
+    ctx.save();
+    ctx.globalAlpha *= layer.opacity / 100;
+    for (const el of layer.elements) if (el.type === 'label' && el.aboveLight) drawLabel(ctx, el, labelMode);
+    ctx.restore();
   }
 }
 

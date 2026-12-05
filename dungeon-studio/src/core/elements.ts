@@ -1,8 +1,9 @@
 import type {
-  BoxEl, Layer, LightEl, MapDoc, MapElement, PortalEl, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
+  BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
 } from './types';
 import { DEG, boundsOfPoints, pointInPolygon, pointToSegmentDist, rotatePoint, type Rect } from './geometry';
 import { uid } from './ids';
+import { labelBox, labelCorners } from './labels';
 import { distToPolyline, flattenPath } from './path';
 import { PORTAL_DEFAULTS, collectCuts, cutSegment, portalBlocker, portalCorners } from './portals';
 
@@ -71,6 +72,12 @@ export function makePortal(p: Partial<PortalEl> & Pick<PortalEl, 'x' | 'y'>): Po
     ...common({ height: 10, dropShadow: false, blocksLight: d.blocksLight }), ...p,
   };
 }
+export function makeLabel(p: Partial<LabelEl> & Pick<LabelEl, 'x' | 'y'>): LabelEl {
+  return {
+    id: uid(), type: 'label', text: 'Label', size: 28, color: '#f5f1e6', outline: '#000000', font: 'serif', bold: true,
+    rotation: 0, aboveLight: true, gmOnly: false, ...common(), ...p,
+  };
+}
 export function makeTerrain(p: Partial<TerrainEl> & Pick<TerrainEl, 'points' | 'assetId'>): TerrainEl {
   return { id: uid(), type: 'terrain', brushTip: 'soft', brushSize: 120, softness: 0.65, ...common(), ...p };
 }
@@ -96,6 +103,7 @@ export function typeLabel(el: MapElement): string {
     case 'wallpath': return el.smooth ? 'Curved Wall' : 'Wall Path';
     case 'portal': return { door: 'Door', double: 'Double Door', window: 'Window', arch: 'Archway', gate: 'Portcullis', secret: 'Secret Door', opening: 'Opening' }[el.kind];
     case 'terrain': return 'Terrain Stroke';
+    case 'label': return 'Label';
     case 'stamp': return 'Object';
     case 'light': return 'Light';
   }
@@ -157,6 +165,7 @@ export function elementBounds(el: MapElement, assets: AssetLookup): Rect {
       return { x: b.x - t, y: b.y - t, w: b.w + el.thickness, h: b.h + el.thickness };
     }
     case 'portal': return boundsOfPoints(portalCorners(el));
+    case 'label': return boundsOfPoints(labelCorners(el));
     case 'terrain': {
       const b = boundsOfPoints(el.points);
       const r = el.brushSize / 2;
@@ -197,6 +206,11 @@ export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolea
     case 'box': return wx >= el.x && wx <= el.x + el.w && wy >= el.y && wy <= el.y + el.h;
     case 'wall': return pointToSegmentDist(wx, wy, el.x1, el.y1, el.x2, el.y2) <= Math.max(12, el.thickness) / 2 + tol;
     case 'polygon': return el.points.length >= 3 && pointInPolygon(wx, wy, el.points);
+    case 'label': {
+      const { w, h } = labelBox(el);
+      const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });
+      return Math.abs(l.x - el.x) <= w / 2 + tol && Math.abs(l.y - el.y) <= h / 2 + tol;
+    }
     case 'wallpath': return distToPolyline(wx, wy, flattenPath(el.points, el.closed, el.smooth), el.closed) <= Math.max(12, el.thickness) / 2 + tol;
     case 'portal': {
       const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });

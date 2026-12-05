@@ -279,6 +279,32 @@ try {
   const ell = await lastEl();
   ok((await count()) === e0 + 1 && ell.type === 'polygon' && ell.points.length === 48, 'ellipse tool creates a 48-point polygon room');
   await tool('select');
+  console.log('Labels');
+  await ev(() => { editor.doc.layers.forEach((l) => { l.locked = false; l.visible = true; }); editor.activeLayerId = editor.doc.layers[0].id; editor.emit('doc'); });
+  await tool('label');
+  const l0 = await count();
+  await click(await w2s(10 * G, 8 * G));
+  await page.waitForSelector('textarea.label-edit');
+  await page.keyboard.type('Armoury');
+  await page.keyboard.press('Enter');
+  const lab = await ev(() => { const a = editor.activeLayer.elements; return JSON.parse(JSON.stringify(a[a.length - 1])); });
+  ok((await count()) === l0 + 1 && lab.type === 'label' && lab.text === 'Armoury', `label tool places typed text (${lab.text})`);
+  ok((await page.locator('textarea.label-edit').count()) === 0, 'editor closes on Enter');
+  await tool('select');
+  const lp = await w2s(lab.x, lab.y);
+  await page.mouse.dblclick(lp.x, lp.y);
+  await page.waitForSelector('textarea.label-edit');
+  await page.keyboard.press('Control+a'); await page.keyboard.type('Cellar'); await page.keyboard.press('Enter');
+  ok(await ev(() => editor.primary.text === 'Cellar'), 'double-click re-edits a label');
+  await ev(() => editor.undo());
+  ok(await ev(() => editor.primary?.text === 'Armoury'), 'label edit is undoable');
+  await tool('label');
+  await click(await w2s(12 * G, 8 * G));
+  await page.waitForSelector('textarea.label-edit');
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await page.keyboard.press('Enter');
+  ok((await count()) === l0 + 1, 'emptying a new label removes it');
+  await tool('select');
+
   const totalSaved = await count();
 
   console.log('Save → reopen');

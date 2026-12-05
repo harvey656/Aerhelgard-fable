@@ -116,10 +116,11 @@ export function ExportDialog() {
   const [ppi, setPpi] = useState(70);
   const [grid, setGrid] = useState(false);
   const [lighting, setLighting] = useState(true);
+  const [labels, setLabels] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lvl, setLvl] = useState(ed.levelIndex);
-  const d = levelDoc(ed.doc, lvl);
+  const d = levelDoc(ed.doc, lvl < 0 ? ed.levelIndex : lvl);
   const { w, h } = exportSize(d, ppi);
   const problem = exportProblem(d, ppi);
 
@@ -129,18 +130,25 @@ export function ExportDialog() {
   const go = async (kind: 'png' | 'uvtt') => {
     setError(null); setBusy(kind); await nextFrame();
     try {
-      const canvas = renderToCanvas(d, ed.assets, { ppi, grid, lighting });
-      const suffix = levelCount(ed.doc) > 1 ? `_${safeName(levelName(ed.doc, lvl))}` : '';
-      const base = `${safeName(d.title)}${suffix}_${w}x${h}`;
-      if (kind === 'png') {
-        const ok = await saveBinaryFile(await canvasToBlob(canvas), `${base}.png`, 'PNG image', 'png');
-        if (ok) { ed.toast(`Exported ${w}×${h} PNG`); uiStore.close(); }
-      } else {
-        const b64 = canvas.toDataURL('image/png').split(',')[1];
-        const json = JSON.stringify(buildUvtt(d, ed.assets, ppi, b64, lighting));
-        const ok = await saveBinaryFile(new Blob([json], { type: 'application/json' }), `${safeName(d.title)}${suffix}.dd2vtt`, 'Universal VTT', 'dd2vtt');
-        if (ok) { ed.toast('Exported Universal VTT file'); uiStore.close(); }
+      const multi = levelCount(ed.doc) > 1;
+      const targets = lvl < 0 ? Array.from({ length: levelCount(ed.doc) }, (_, i) => i) : [lvl];
+      let done = 0;
+      for (const i of targets) {
+        const ld = levelDoc(ed.doc, i);
+        const canvas = renderToCanvas(ld, ed.assets, { ppi, grid, lighting, labels });
+        const suffix = multi ? `_${safeName(levelName(ed.doc, i))}` : '';
+        let saved: boolean;
+        if (kind === 'png') {
+          saved = await saveBinaryFile(await canvasToBlob(canvas), `${safeName(ld.title)}${suffix}_${w}x${h}.png`, 'PNG image', 'png');
+        } else {
+          const b64 = canvas.toDataURL('image/png').split(',')[1];
+          const json = JSON.stringify(buildUvtt(ld, ed.assets, ppi, b64, lighting));
+          saved = await saveBinaryFile(new Blob([json], { type: 'application/json' }), `${safeName(ld.title)}${suffix}.dd2vtt`, 'Universal VTT', 'dd2vtt');
+        }
+        if (!saved) break;
+        done++;
       }
+      if (done === targets.length) { ed.toast(done > 1 ? `Exported ${done} levels` : kind === 'png' ? `Exported ${w}×${h} PNG` : 'Exported Universal VTT file'); uiStore.close(); }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally { setBusy(null); }
@@ -162,10 +170,11 @@ export function ExportDialog() {
             </button>
           ))}
         </div>
-        {levelCount(ed.doc) > 1 && <Select label="Level" value={String(lvl)} options={Array.from({ length: levelCount(ed.doc) }, (_, i) => ({ value: String(i), label: levelName(ed.doc, i) }))} onChange={(v) => setLvl(Number(v))} width={160} />}
+        {levelCount(ed.doc) > 1 && <Select label="Level" value={String(lvl)} options={[...Array.from({ length: levelCount(ed.doc) }, (_, i) => ({ value: String(i), label: levelName(ed.doc, i) })), { value: '-1', label: 'All levels (one file each)' }]} onChange={(v) => setLvl(Number(v))} width={200} />}
         <NumField label="Pixels per square" value={ppi} min={10} max={400} onLive={(v) => { setPpi(v); setPreset('custom'); }} onCommit={(v) => { setPpi(v); setPreset('custom'); }} />
         <Check checked={grid} onChange={setGrid} label="Bake grid lines into the image" />
         <Check checked={lighting} onChange={setLighting} label="Bake dynamic lighting & shadows into the image" />
+        <Check checked={labels} onChange={setLabels} label="Include labels (GM-only labels are always left out)" />
         <div class={`summary ${problem ? 'bad' : ''}`}>{problem ?? `Output: ${w} × ${h} px (${d.cols} × ${d.rows} squares @ ${ppi} px)`}</div>
         {error && <div class="summary bad">{error}</div>}
         <div class="dim">The .dd2vtt file embeds the image plus wall line-of-sight, doors (portals) and lights in grid units, ready for Foundry VTT, Arkenforge, Fantasy Grounds and other Universal VTT importers.</div>

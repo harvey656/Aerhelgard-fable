@@ -52,7 +52,7 @@ export function createSelectTool(): Tool {
       if (el.type === 'stamp') { el.x = r.cx; el.y = r.cy; el.w = r.w; el.h = r.h; }
       else if (el.type === 'portal') { el.x = r.cx; el.y = r.cy; el.w = r.w; }
       else if (el.type === 'box' || el.type === 'wallbox') { el.x = r.cx - r.w / 2; el.y = r.cy - r.h / 2; el.w = r.w; el.h = r.h; }
-    } else if (k === 'rotate' && el.type === 'stamp') {
+    } else if (k === 'rotate' && (el.type === 'stamp' || el.type === 'label')) {
       let deg = Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG + 90;
       if (p.shift) deg = Math.round(deg / 15) * 15;
       el.rotation = Math.round(normalizeAngle(deg) * 10) / 10;
@@ -176,6 +176,7 @@ export function createSelectTool(): Tool {
     dblclick(ed, p) {
       const el = ed.primary;
       if (el?.type === 'portal') { el.open = !el.open; ed.commit(); return; }
+      if (el?.type === 'label') { ed.startEditLabel(el.id); return; }
       if (el?.type !== 'polygon' && el?.type !== 'wallpath') return;
       const near = nearestEdge(p.raw, el.points, el.type === 'polygon' || el.closed);
       if (near.index >= 0 && near.dist * ed.view.zoom < 10) {

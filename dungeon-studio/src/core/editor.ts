@@ -30,7 +30,7 @@ export class Editor {
   tool: ToolId = 'box';
   options: ToolOptions = {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
-    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false,
+    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false,
   };
   view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true, showBelow: true };
   selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch' };
@@ -120,6 +120,11 @@ export class Editor {
     const d = this.history.redo();
     if (d) { this.setDoc(d, { resetHistory: false }); this.dirty = true; }
   }
+
+  // ------------------------------------------------------------ label editing
+  editingLabel: string | null = null;
+  startEditLabel(id: string): void { this.editingLabel = id; this.select([id]); this.emit('selection'); }
+  stopEditLabel(): void { if (this.editingLabel) { this.editingLabel = null; this.emit('selection'); } }
 
   // ------------------------------------------------------------ levels
   get levelIndex(): number { return levelIndex(this.doc); }

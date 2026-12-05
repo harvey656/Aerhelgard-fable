@@ -1,4 +1,5 @@
 import type { BrushTip } from '../core/types';
+import { LABEL_FONTS } from '../core/labels';
 import { PORTAL_KINDS, PORTAL_STYLES, portalStyleFor } from '../core/portals';
 import { useEditor, useTopics } from './hooks';
 import { Check, ColorField, IconButton, Select, Slider } from './controls';
@@ -55,6 +56,13 @@ export function OptionsBar() {
           <IconButton title="Line" active={o.wallMode === 'line'} onClick={() => set('wallMode', 'line')}><Minus size={15} /></IconButton>
           <IconButton title="Chain (click points · Enter or double-click to finish · click first point to close)" active={o.wallMode === 'chain'} onClick={() => set('wallMode', 'chain')}><Waypoints size={15} /></IconButton>
           <IconButton title="Curve" active={o.wallMode === 'curve'} onClick={() => set('wallMode', 'curve')}><Spline size={15} /></IconButton>
+        </div>
+      )}
+      {t === 'label' && (
+        <div class="opt-group">
+          <Slider label="Size" value={o.labelSize} min={10} max={120} step={2} format={(v) => `${v}px`} onCommit={(v) => set('labelSize', v)} onLive={(v) => set('labelSize', v)} width={150} />
+          <ColorField value={o.labelColor} onLive={(v) => set('labelColor', v)} onCommit={(v) => set('labelColor', v)} />
+          <Select label="Font" value={o.labelFont} options={LABEL_FONTS} onChange={(v) => set('labelFont', v)} width={120} />
         </div>
       )}
       {t === 'portal' && (

@@ -3,6 +3,7 @@ import type { MapElement } from '../core/types';
 import { stampCorners } from '../core/elements';
 import { flattenPath } from '../core/path';
 import { portalCorners } from '../core/portals';
+import { labelCorners } from '../core/labels';
 import { getHandles } from '../tools/handles';
 
 const ACCENT = '#3b99fc';
@@ -20,6 +21,7 @@ function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
     case 'wall': ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); break;
     case 'polygon': el.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'wallpath': flattenPath(el.points, el.closed, el.smooth).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); if (el.closed) ctx.closePath(); break;
+    case 'label': labelCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'portal': portalCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'stamp': stampCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'terrain': {
@@ -69,7 +71,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number
     if (layer && !layer.locked) {
       const handles = getHandles(el, ed.view.zoom);
       ctx.save();
-      if (el.type === 'stamp') { // stem to the rotate handle
+      if (el.type === 'stamp' || el.type === 'label') { // stem to the rotate handle
         const rot = handles.find((h) => h.kind === 'rotate');
         if (rot) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(rot.x, rot.y); ctx.stroke(); }
       }

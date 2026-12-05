@@ -2,7 +2,7 @@ import type { MapDoc, MapElement } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { collectScene, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
-import { drawElement, layerNeedsSurface, setWallCuts } from './elements';
+import { drawElement, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
 import { collectCuts } from '../core/portals';
 import { renderLighting } from './lighting';
 import { blitSurface, getSurface, scaleOf } from './surface';
@@ -14,6 +14,8 @@ export interface SceneOptions {
   backdrop: boolean;
   /** Live viewport (cache + cull) vs. export (exact scale, everything drawn). Defaults to `backdrop`. */
   live?: boolean;
+  /** Which labels to draw: everything (editor), only player-facing ones, or none (exports). */
+  labels?: 'all' | 'public' | 'none';
   /** Layers of another level drawn faintly underneath (live view only). */
   underlay?: MapDoc['layers'] | null;
   /** A not-yet-committed element shown while drawing. */
@@ -39,6 +41,7 @@ export function drawGrid(ctx: CanvasRenderingContext2D, doc: MapDoc) {
 export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary, opts: SceneOptions): void {
   const mapW = doc.cols * doc.gridSize, mapH = doc.rows * doc.gridSize;
   setWallCuts(collectCuts(doc));
+  setLabelMode(opts.labels ?? 'all');
   ctx.save();
 
   if (opts.backdrop) {
@@ -87,6 +90,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     renderLighting(ctx, doc, assets, lights, occluders, opts.live ?? opts.backdrop);
   }
   if (opts.showGrid) drawGrid(ctx, doc);
+  if ((opts.labels ?? 'all') !== 'none') drawTopLabels(ctx, doc);
 
   ctx.restore();
   ctx.restore();

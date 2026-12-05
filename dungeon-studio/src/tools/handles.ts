@@ -1,5 +1,6 @@
 import type { MapElement, Pt } from '../core/types';
 import { DEG, rotatePoint } from '../core/geometry';
+import { labelBox } from '../core/labels';
 
 export type HandleKind = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'p1' | 'p2' | 'vertex' | 'radius';
 
@@ -37,6 +38,10 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
     return out;
   }
   switch (el.type) {
+    case 'label': {
+      const p = rotatePoint({ x: 0, y: -labelBox(el).h / 2 - 28 / zoom }, (el.rotation || 0) * DEG);
+      return [{ kind: 'rotate', x: el.x + p.x, y: el.y + p.y }];
+    }
     case 'wall': return [{ kind: 'p1', x: el.x1, y: el.y1 }, { kind: 'p2', x: el.x2, y: el.y2 }];
     case 'polygon': case 'wallpath': return el.points.map((p, i) => ({ kind: 'vertex' as const, x: p.x, y: p.y, index: i }));
     case 'light': return [{ kind: 'radius', x: el.x + el.radius, y: el.y }];

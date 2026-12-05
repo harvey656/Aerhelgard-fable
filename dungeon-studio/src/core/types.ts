@@ -48,6 +48,7 @@ export interface WallPathEl extends ElementBase {
   smooth: boolean;
   assetId: string; thickness: number;
 }
+export type LabelFont = 'sans' | 'serif' | 'mono' | 'hand';
 export type PortalStyle = 'wood' | 'banded' | 'iron' | 'stone' | 'glass' | 'barred' | 'shuttered';
 export type PortalKind = 'door' | 'double' | 'window' | 'arch' | 'gate' | 'secret' | 'opening';
 /** An opening in a wall (door, window…). `w` runs along the wall, `thickness` across it. */
@@ -61,6 +62,20 @@ export interface PortalEl extends ElementBase {
   flip: boolean;        // which side the door swings to
   cutsWall: boolean;    // removes the wall under it (visuals, shadows, VTT line of sight)
   color: string;
+}
+/** Text on the map: room numbers, notes, signs. */
+export interface LabelEl extends ElementBase {
+  type: 'label';
+  x: number; y: number;
+  text: string;
+  size: number;          // px
+  color: string;
+  outline: string;       // halo colour; '' for none
+  font: LabelFont;
+  bold: boolean;
+  rotation: number;
+  aboveLight: boolean;   // drawn after lighting so it stays readable in the dark
+  gmOnly: boolean;       // shown in the editor, left out of exports
 }
 export interface TerrainPoint extends Pt { seed: number }
 export interface TerrainEl extends ElementBase {
@@ -79,7 +94,7 @@ export interface LightEl extends ElementBase {
   color: string; radius: number; intensity?: number;
 }
 
-export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | TerrainEl | StampEl | LightEl;
+export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | LabelEl | TerrainEl | StampEl | LightEl;
 export type ElementType = MapElement['type'];
 
 export interface Layer {
@@ -119,7 +134,7 @@ export interface MapDoc {
   activeLevel?: number;
 }
 
-export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'ellipse' | 'stamp' | 'light' | 'ruler' | 'eraser' | 'pan';
+export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan';
 
 export interface ToolOptions {
   brushTip: BrushTip;
@@ -131,6 +146,9 @@ export interface ToolOptions {
   castShadow: boolean;
   stampRotation: number;
   wallMode: 'line' | 'chain' | 'curve';
+  labelSize: number;
+  labelColor: string;
+  labelFont: LabelFont;
   portalKind: PortalKind;
   portalStyle: PortalStyle;
   portalWidth: number;   // in grid squares

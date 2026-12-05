@@ -9,6 +9,7 @@ import { layerOk } from './util';
 import { wallTool } from './wall';
 import { portalTool } from './portal';
 import { rulerTool } from './measure';
+import { labelTool } from './label';
 
 // ------------------------------------------------------------------ room box & wall box (drag a rectangle)
 function rectTool(id: 'box' | 'wallbox' | 'ellipse'): Tool {
@@ -239,6 +240,6 @@ function panTool(): Tool {
 }
 
 export const drawTools = (): Record<Exclude<ToolId, 'select'>, Tool> => ({
-  box: rectTool('box'), wallbox: rectTool('wallbox'), ellipse: rectTool('ellipse'), wall: wallTool(), portal: portalTool(), ruler: rulerTool(), polygon: polygonTool(),
+  box: rectTool('box'), wallbox: rectTool('wallbox'), ellipse: rectTool('ellipse'), wall: wallTool(), portal: portalTool(), ruler: rulerTool(), label: labelTool(), polygon: polygonTool(),
   terrain: terrainTool(), stamp: stampTool(), light: lightTool(), eraser: eraserTool(), pan: panTool(),
 });

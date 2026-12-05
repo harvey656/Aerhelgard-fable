@@ -2,6 +2,7 @@ import type { MapElement, ShadowShape } from '../../core/types';
 import { useEditor, useTopics } from '../hooks';
 import { Check, ColorField, NumField, Select, Slider } from '../controls';
 import { findElement, typeLabel } from '../../core/elements';
+import { LABEL_FONTS } from '../../core/labels';
 import { PORTAL_DEFAULTS, PORTAL_KINDS, PORTAL_STYLES, STYLE_COLOR, portalStyleFor } from '../../core/portals';
 
 const SHAPES: { value: ShadowShape; label: string }[] = [
@@ -81,6 +82,28 @@ export function InspectorPanel() {
               <Check checked={el.closed} onChange={(v) => edit((e) => { if (e.type === 'wallpath') e.closed = v && e.points.length >= 3; })} label="Closed" />
             </div>
           )}
+          {!many && el.type === 'label' && (
+            <>
+              <textarea class="ps-input label-text" rows={2} value={el.text} aria-label="Text" id="label-text"
+                onInput={(e) => edit((x) => { if (x.type === 'label') x.text = (e.target as HTMLTextAreaElement).value; }, false)}
+                onBlur={() => ed.commit()} />
+              <Slider label="Size" value={el.size} min={8} max={200} format={(v) => `${v}px`}
+                onLive={(v) => edit((e) => { if (e.type === 'label') e.size = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'label') e.size = v; })} />
+              <Slider label="Rotation" value={Math.round(el.rotation || 0)} min={0} max={359} format={(v) => `${v}°`}
+                onLive={(v) => edit((e) => { if (e.type === 'label') e.rotation = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'label') e.rotation = v; })} />
+              <Select label="Font" value={el.font} width={150} options={LABEL_FONTS} onChange={(v) => edit((e) => { if (e.type === 'label') e.font = v; })} />
+              <div class="row">
+                <ColorField label="Color" value={el.color} onLive={(v) => edit((e) => { if (e.type === 'label') e.color = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'label') e.color = v; })} />
+                <Check checked={el.bold} onChange={(v) => edit((e) => { if (e.type === 'label') e.bold = v; })} label="Bold" />
+              </div>
+              <div class="row">
+                <Check checked={!!el.outline} onChange={(v) => edit((e) => { if (e.type === 'label') e.outline = v ? '#000000' : ''; })} label="Outline" />
+                {el.outline && <ColorField value={el.outline} onLive={(v) => edit((e) => { if (e.type === 'label') e.outline = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'label') e.outline = v; })} />}
+              </div>
+              <Check checked={el.aboveLight} onChange={(v) => edit((e) => { if (e.type === 'label') e.aboveLight = v; })} label="Above lighting" />
+              <Check checked={el.gmOnly} onChange={(v) => edit((e) => { if (e.type === 'label') e.gmOnly = v; })} label="GM only (not exported)" />
+            </>
+          )}
           {!many && el.type === 'portal' && (
             <>
               <Select label="Type" value={el.kind} width={150} options={PORTAL_KINDS}
@@ -119,8 +142,8 @@ export function InspectorPanel() {
 
           <Slider label="Opacity" value={Math.round(el.opacity)} min={0} max={100} format={(v) => `${v}%`}
             onLive={(v) => edit((e) => { e.opacity = v; }, false)} onCommit={(v) => edit((e) => { e.opacity = v; })} />
-          <Slider label="Elevation" value={el.height} min={0} max={30} step={0.5} format={(v) => `${v} ft`}
-            onLive={(v) => edit((e) => { e.height = v; }, false)} onCommit={(v) => edit((e) => { e.height = v; })} />
+          {el.type !== 'label' && <Slider label="Elevation" value={el.height} min={0} max={30} step={0.5} format={(v) => `${v} ft`}
+            onLive={(v) => edit((e) => { e.height = v; }, false)} onCommit={(v) => edit((e) => { e.height = v; })} />}
 
           {el.type === 'light' && !many && (
             <div class="group">
@@ -133,7 +156,7 @@ export function InspectorPanel() {
             </div>
           )}
 
-          {el.type !== 'light' && el.type !== 'portal' && (
+          {el.type !== 'light' && el.type !== 'portal' && el.type !== 'label' && (
             <div class="group">
               <div class="group-title">Shadows &amp; Occlusion</div>
               <Check checked={el.dropShadow} onChange={(v) => edit((e) => { e.dropShadow = v; })} label="Contact shadow" />

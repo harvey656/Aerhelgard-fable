@@ -4,11 +4,11 @@ import { loadSample, newProject, openProject, saveProject } from './actions';
 import { uiStore } from './ui-store';
 
 export const TOOL_KEYS: Record<string, ToolId> = {
-  v: 'select', b: 'box', p: 'polygon', t: 'terrain', w: 'wall', r: 'wallbox', d: 'portal', c: 'ellipse', m: 'ruler', o: 'stamp', l: 'light', e: 'eraser', h: 'pan',
+  v: 'select', b: 'box', p: 'polygon', t: 'terrain', w: 'wall', r: 'wallbox', d: 'portal', c: 'ellipse', m: 'ruler', o: 'stamp', l: 'light', a: 'label', e: 'eraser', h: 'pan',
 };
 
 export const SHORTCUT_TABLE: { group: string; rows: [string, string][] }[] = [
-  { group: 'Tools', rows: [['V', 'Select / Move'], ['B', 'Room Box'], ['P', 'Polygon Room'], ['T', 'Terrain Brush'], ['W', 'Wall'], ['R', 'Wall Box'], ['D', 'Door / Window'], ['C', 'Ellipse Room'], ['M', 'Measure'], ['O', 'Object Stamp'], ['L', 'Light'], ['E', 'Eraser'], ['H', 'Pan']] },
+  { group: 'Tools', rows: [['V', 'Select / Move'], ['B', 'Room Box'], ['P', 'Polygon Room'], ['T', 'Terrain Brush'], ['W', 'Wall'], ['R', 'Wall Box'], ['D', 'Door / Window'], ['C', 'Ellipse Room'], ['M', 'Measure'], ['O', 'Object Stamp'], ['L', 'Light'], ['A', 'Label'], ['E', 'Eraser'], ['H', 'Pan']] },
   { group: 'Edit', rows: [['Ctrl+Z', 'Undo'], ['Ctrl+Shift+Z / Ctrl+Y', 'Redo'], ['Ctrl+C / X / V', 'Copy / Cut / Paste'], ['Ctrl+D', 'Duplicate'], ['F', 'Flip door swing (portal tool)'], ['Del / Backspace', 'Delete selection'], ['Ctrl+A', 'Select all'], ['Arrow keys', 'Nudge (Shift = one square)'], ['[ / ]', 'Rotate stamp by 15°'], ['Ctrl+[ / ]', 'Send backward / bring forward']] },
   { group: 'View', rows: [['Mouse wheel', 'Zoom at cursor'], ['Space+drag / Middle / Alt+drag', 'Pan'], ['Shift+wheel', 'Pan sideways'], ['0', 'Fit map to screen'], ['1', 'Zoom to 100%'], ['+ / −', 'Zoom in / out'], ['G', 'Toggle grid'], ['PgUp / PgDn', 'Level above / below'], ['Shift+L', 'Toggle dynamic lighting']] },
   { group: 'File', rows: [['Ctrl+N', 'New map'], ['Ctrl+O', 'Open project'], ['Ctrl+S', 'Save'], ['Ctrl+Shift+S', 'Save as'], ['Ctrl+I', 'Import art'], ['Ctrl+E', 'Export']] },

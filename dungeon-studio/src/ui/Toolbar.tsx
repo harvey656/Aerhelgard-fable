@@ -1,6 +1,6 @@
 import type { ToolId } from '../core/types';
 import { useEditor, useTopics } from './hooks';
-import { BrickWall, Circle, DoorOpen, Eraser, Flame, Hand, MousePointer2, Paintbrush, Pentagon, Ruler, Square, Stamp, Minus } from './icons';
+import { BrickWall, Circle, DoorOpen, Eraser, Flame, Hand, MousePointer2, Paintbrush, Pentagon, Ruler, Square, Stamp, Minus, Type } from './icons';
 import type { ComponentType } from 'preact';
 
 const TOOLS: { id: ToolId; label: string; key: string; Icon: ComponentType<{ size?: number }> }[] = [
@@ -14,6 +14,7 @@ const TOOLS: { id: ToolId; label: string; key: string; Icon: ComponentType<{ siz
   { id: 'portal', label: 'Door / Window', key: 'D', Icon: DoorOpen },
   { id: 'stamp', label: 'Object Stamp', key: 'O', Icon: Stamp },
   { id: 'light', label: 'Light', key: 'L', Icon: Flame },
+  { id: 'label', label: 'Label', key: 'A', Icon: Type },
   { id: 'ruler', label: 'Measure', key: 'M', Icon: Ruler },
   { id: 'eraser', label: 'Eraser', key: 'E', Icon: Eraser },
   { id: 'pan', label: 'Pan', key: 'H', Icon: Hand },

@@ -1,5 +1,5 @@
 import { PORTAL_DEFAULTS } from './portals';
-import type { BlendMode, Layer, MapDoc, MapElement, PortalKind, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
+import type { LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
@@ -112,6 +112,10 @@ export function normalizeElement(raw: unknown): MapElement | null {
     case 'box': return { ...base, type: 'box', x: num(r.x, 0), y: num(r.y, 0), w: num(r.w, 70), h: num(r.h, 70), assetId: str(r.assetId, 'tile_cobble'), wallAssetId: str(r.wallAssetId, 'wall_stone'), autoWall: bool(r.autoWall, false), wallThickness: num(r.wallThickness, 14) };
     case 'wallbox': return { ...base, type: 'wallbox', x: num(r.x, 0), y: num(r.y, 0), w: num(r.w, 70), h: num(r.h, 70), assetId: str(r.assetId, 'wall_stone'), thickness: num(r.thickness, 14) };
     case 'wall': return { ...base, type: 'wall', x1: num(r.x1, 0), y1: num(r.y1, 0), x2: num(r.x2, 70), y2: num(r.y2, 0), assetId: str(r.assetId, 'wall_stone'), thickness: num(r.thickness, 14) };
+    case 'label': {
+      const fonts = ['sans', 'serif', 'mono', 'hand'];
+      return { ...base, type: 'label', x: num(r.x, 0), y: num(r.y, 0), text: str(r.text, '').slice(0, 2000), size: clamp(num(r.size, 28), 6, 400), color: color(r.color, '#f5f1e6'), outline: r.outline === '' ? '' : color(r.outline, '#000000'), font: (fonts.includes(str(r.font, 'serif')) ? str(r.font, 'serif') : 'serif') as LabelFont, bold: bool(r.bold, true), rotation: num(r.rotation, 0), aboveLight: bool(r.aboveLight, true), gmOnly: bool(r.gmOnly, false) };
+    }
     case 'wallpath': {
       const pts = points(r.points);
       if (pts.length < 2) return null;
