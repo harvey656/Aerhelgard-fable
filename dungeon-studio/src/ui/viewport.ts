@@ -88,8 +88,10 @@ export class ViewportController {
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     const raw = this.ed.screenToWorld(screen.x, screen.y);
     const free = e.ctrlKey || e.metaKey;
+    const smart = ['box', 'wallbox', 'wall', 'polygon', 'stamp', 'light'].includes(this.ed.tool);
+    if (free || !smart) this.ed.setGuides(null);
     return {
-      screen, raw, world: free ? raw : this.ed.snapPoint(raw),
+      screen, raw, world: free ? raw : smart ? this.ed.snapSmart(raw) : this.ed.snapPoint(raw),
       shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, free, button: e.button, pressure: e.pressure || 0.5,
     };
   }
@@ -135,6 +137,7 @@ export class ViewportController {
     let p = this.pointerFrom(e);
     for (const s of list) { p = this.pointerFrom(s); tool.move(this.ed, p); }
     this.ed.cursor = p.raw;
+    this.ed.cursorSnap = p.world;
     this.ed.emit('cursor');
     if (tool.overlay) this.schedule();
     this.canvas.style.cursor = this.spaceDown ? 'grab' : tool.cursor(this.ed);
@@ -148,6 +151,7 @@ export class ViewportController {
     if (!this.toolActive) return;
     this.toolActive = false;
     this.ed.tools[this.ed.tool].up(this.ed, this.pointerFrom(e));
+    if (this.ed.tool === 'select') this.ed.setGuides(null);
     this.schedule();
   };
 

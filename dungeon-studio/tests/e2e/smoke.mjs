@@ -108,6 +108,19 @@ try {
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(OUT, '1-drawn.png') });
 
+  console.log('Smart snapping');
+  const snapRes = await ev(() => {
+    const b = editor.doc.layers.flatMap((l) => l.elements).find((e) => e.type === 'box');
+    const edge = b.x + b.w;
+    const near = editor.snapSmart({ x: edge + 3 / editor.view.zoom, y: b.y + 5.3 * editor.doc.gridSize });
+    const guide = editor.guides?.x;
+    const far = editor.snapSmart({ x: edge + 40 / editor.view.zoom, y: b.y - 500 });
+    return { edge, nearX: near.x, guide, farGuide: editor.guides };
+  });
+  ok(snapRes.nearX === snapRes.edge && snapRes.guide === snapRes.edge, 'cursor snaps to a nearby room edge and shows a guide');
+  ok(snapRes.farGuide === null, 'no guide when nothing is near');
+  await ev(() => editor.setGuides(null));
+
   console.log('Select, move, resize, rotate');
   await tool('select');
   const stampPos = await sq(6, 5);
@@ -117,7 +130,7 @@ try {
   const z = await ev(() => editor.view.zoom);
   await drag(stampPos, { x: stampPos.x + 2 * G * z, y: stampPos.y + G * z }, 6);
   const moved1 = await ev(() => ({ x: editor.primary.x, y: editor.primary.y }));
-  ok(Math.abs(moved1.x - moved0.x - 2 * G) < 1 && Math.abs(moved1.y - moved0.y - G) < 1, `dragging moves the stamp by (2,1) squares (${moved1.x - moved0.x},${moved1.y - moved0.y})`);
+  ok(Math.abs(moved1.x - moved0.x - 2 * G) <= 8 / z + 1 && Math.abs(moved1.y - moved0.y - G) <= 8 / z + 1, `dragging moves the stamp by (2,1) squares (${moved1.x - moved0.x},${moved1.y - moved0.y})`);
 
   // resize via the south-east handle
   const hs = await ev(() => { const el = editor.primary; return { x: el.x + el.w / 2, y: el.y + el.h / 2, w: el.w, h: el.h }; });

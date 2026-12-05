@@ -5,6 +5,7 @@ import { createDemoDoc, createDoc, newLayer, MAX_SQUARES, MIN_SQUARES } from './
 import { History } from './history';
 import { allElements, cloneElement, elementBounds, findElement, translateElement } from './elements';
 import { clamp, snapValue, unionRect, type Rect } from './geometry';
+import { collectLines, nearest, rectProbes, type Guides } from './snap';
 import { uid } from './ids';
 import { AssetLibrary } from '../assets/library';
 import type { Asset } from '../assets/asset';
@@ -40,6 +41,8 @@ export class Editor {
   /** Uncommitted element drawn by a tool. */
   preview: { layerId: string; el: MapElement } | null = null;
   cursor: Pt = { x: 0, y: 0 };
+  /** Cursor after snapping (what a click would place). */
+  cursorSnap: Pt = { x: 0, y: 0 };
   viewport = { w: 800, h: 600 };
   toastMessage = '';
   clipboard: MapElement[] = [];
@@ -388,6 +391,33 @@ export class Editor {
     const step = this.doc.gridSize / 2;
     return { x: snapValue(p.x, step), y: snapValue(p.y, step) };
   }
+  /** Alignment guides currently shown (set by smart snapping, cleared when the gesture ends). */
+  guides: Guides | null = null;
+  setGuides(g: Guides | null): void {
+    const a = this.guides;
+    if (a === g || (a && g && a.x === g.x && a.y === g.y)) return;
+    this.guides = g; this.touch();
+  }
+  /** Grid snap that prefers lines of nearby elements (edges, centres, corners) within ~8 screen px. */
+  snapSmart(p: Pt, exclude: readonly string[] = []): Pt {
+    if (!this.view.snap) { this.setGuides(null); return { x: p.x, y: p.y }; }
+    const lines = collectLines(this.doc.layers, this.assets, new Set(exclude));
+    const thr = 8 / this.view.zoom;
+    const hx = nearest([p.x], lines.xs, thr), hy = nearest([p.y], lines.ys, thr);
+    const g = this.snapPoint(p);
+    this.setGuides(hx || hy ? { x: hx?.line ?? null, y: hy?.line ?? null } : null);
+    return { x: hx ? hx.line : g.x, y: hy ? hy.line : g.y };
+  }
+  /** Shift a moving rectangle so its edges/centre align with other elements; returns the adjusted delta or null. */
+  snapRectMove(r: Rect, dx: number, dy: number, exclude: readonly string[]): { dx: number; dy: number } | null {
+    const lines = collectLines(this.doc.layers, this.assets, new Set(exclude));
+    const thr = 8 / this.view.zoom;
+    const pr = rectProbes({ ...r, x: r.x + dx, y: r.y + dy });
+    const hx = nearest(pr.xs, lines.xs, thr), hy = nearest(pr.ys, lines.ys, thr);
+    this.setGuides(hx || hy ? { x: hx?.line ?? null, y: hy?.line ?? null } : null);
+    if (!hx && !hy) return null;
+    return { dx: dx + (hx?.shift ?? 0), dy: dy + (hy?.shift ?? 0) };
+  }
   zoomAt(sx: number, sy: number, factor: number): void {
     const before = this.screenToWorld(sx, sy);
     this.view.zoom = clamp(this.view.zoom * factor, ZOOM_MIN, ZOOM_MAX);
@@ -416,6 +446,7 @@ export class Editor {
   setTool(tool: ToolId): void {
     if (this.tool === tool) return;
     this.preview = null;
+    this.guides = null;
     this.tool = tool;
     this.emit('tool');
   }

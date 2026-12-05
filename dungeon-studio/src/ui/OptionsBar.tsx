@@ -74,7 +74,7 @@ export function OptionsBar() {
         </div>
       )}
 
-      <div class="grow hint" title={HINTS[t]}>{HINTS[t]}</div>
+      <div class="grow" title={HINTS[t]} />
 
       <div class="opt-group">
         <IconButton title="Snap to half-grid (hold Ctrl to bypass)" active={ed.view.snap} onClick={() => { ed.view.snap = !ed.view.snap; ed.emit('view'); }}><Magnet size={15} /></IconButton>

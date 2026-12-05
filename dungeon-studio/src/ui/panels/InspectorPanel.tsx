@@ -46,7 +46,7 @@ export function InspectorPanel() {
         <span class={`badge ${el ? 'on' : ''}`}>{many ? `${els.length} items` : el ? el.type.toUpperCase() : 'No selection'}</span>
       </div>
       {!el ? (
-        <div class="empty pad">Select an element with the Move tool (V) to edit its transform, texture, elevation and shadows. Drag handles on the canvas to resize, rotate or reshape it.</div>
+        null
       ) : (
         <div class="form scroll">
           <div class="form-title">

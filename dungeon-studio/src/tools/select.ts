@@ -1,13 +1,13 @@
 import type { Editor } from '../core/editor';
 import type { MapElement, Pt } from '../core/types';
 import { elementBounds, findElement, pickElement, translateElement } from '../core/elements';
-import { DEG, clamp, nearestEdge, normalizeAngle, rectFromPoints, rectsIntersect } from '../core/geometry';
+import { DEG, clamp, unionRect, type Rect, nearestEdge, normalizeAngle, rectFromPoints, rectsIntersect } from '../core/geometry';
 import { constrainAngle, cursorForHandle, getHandles, hitHandle, isResizeKind, rectOf, resizeRect, type Handle, type RotRect } from './handles';
 import type { Pointer, Tool } from './types';
 
 type Mode =
   | { kind: 'none' }
-  | { kind: 'move'; start: Pt; originals: Map<string, MapElement>; anchor: Pt; snappable: boolean; moved: boolean }
+  | { kind: 'move'; start: Pt; originals: Map<string, MapElement>; anchor: Pt; bounds: Rect; snappable: boolean; moved: boolean }
   | { kind: 'handle'; handle: Handle; original: MapElement; startRect: RotRect | null; changed: boolean }
   | { kind: 'marquee'; start: Pt; end: Pt; base: string[] };
 
@@ -40,8 +40,10 @@ export function createSelectTool(): Tool {
     const el = findElement(ed.doc, m.original.id)?.el;
     if (!el) return;
     const o = m.original;
-    const pt = p.free ? p.raw : ed.snapPoint(p.raw);
     const k = m.handle.kind;
+    const snaps = isResizeKind(k) || k === 'p1' || k === 'p2' || k === 'vertex';
+    const pt = p.free || !snaps ? p.raw : ed.snapSmart(p.raw, [o.id]);
+    if (p.free || !snaps) ed.setGuides(null);
 
     if (isResizeKind(k) && m.startRect) {
       const rotated = Math.abs(m.startRect.rot % 90) > 0.01; // no grid snap on rotated frames
@@ -105,7 +107,7 @@ export function createSelectTool(): Tool {
         }
         const prim = originals.get(hit.el.id) ?? [...originals.values()][0];
         if (!prim) return;
-        mode = { kind: 'move', start: p.raw, originals, anchor: anchorOf(prim), snappable: prim.type !== 'terrain', moved: false };
+        mode = { kind: 'move', start: p.raw, originals, anchor: anchorOf(prim), bounds: [...originals.values()].reduce<Rect | null>((a, e) => unionRect(a, elementBounds(e, ed.assets)), null)!, snappable: prim.type !== 'terrain', moved: false };
       } else {
         mode = { kind: 'marquee', start: p.raw, end: p.raw, base: p.shift ? [...ed.selection] : [] };
         if (!p.shift) ed.clearSelection();
@@ -128,9 +130,14 @@ export function createSelectTool(): Tool {
         if (!m.moved && Math.hypot(dx, dy) * ed.view.zoom < 3) return; // still a click
         if (p.shift) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; } // axis lock
         if (m.snappable && ed.view.snap && !p.free) {
-          const target = ed.snapPoint({ x: m.anchor.x + dx, y: m.anchor.y + dy });
-          dx = target.x - m.anchor.x; dy = target.y - m.anchor.y;
-        }
+          const ids = [...m.originals.keys()];
+          const aligned = ed.snapRectMove(m.bounds, dx, dy, ids);
+          if (aligned) { dx = aligned.dx; dy = aligned.dy; }
+          else {
+            const target = ed.snapPoint({ x: m.anchor.x + dx, y: m.anchor.y + dy });
+            dx = target.x - m.anchor.x; dy = target.y - m.anchor.y;
+          }
+        } else ed.setGuides(null);
         m.moved = true;
         for (const [id, orig] of m.originals) {
           const el = findElement(ed.doc, id)?.el;

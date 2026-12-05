@@ -144,6 +144,8 @@ function polygonTool(): Tool {
 // ------------------------------------------------------------------ terrain brush
 function terrainTool(): Tool {
   let el: ReturnType<typeof makeTerrain> | null = null;
+  let lastEnd: Pt | null = null;
+  const spacingOf = (t: { brushTip: string; brushSize: number }) => (t.brushTip === 'splatter' || t.brushTip === 'stipple' ? 20 : Math.max(6, t.brushSize * 0.12));
   return {
     id: 'terrain',
     cursor: () => 'none',
@@ -154,16 +156,20 @@ function terrainTool(): Tool {
         assetId: ed.selectedAsset.tiles, brushTip: o.brushTip, brushSize: o.brushSize, softness: o.brushSoftness,
         points: [{ x: p.raw.x, y: p.raw.y, seed: Math.random() }],
       });
+      // Shift-click continues from the end of the previous stroke in a straight line.
+      if (p.shift && lastEnd) {
+        const a = lastEnd, n = Math.max(1, Math.ceil(dist(a, p.raw) / spacingOf(el)));
+        el.points = Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((p.raw.x - a.x) * i) / n, y: a.y + ((p.raw.y - a.y) * i) / n, seed: Math.random() }));
+      }
       ed.activeLayer!.elements.push(el); // live in the layer so layer order is correct while painting
       ed.touch();
     },
     move(ed, p) {
       if (!el) return;
       const last = el.points[el.points.length - 1];
-      const spacing = el.brushTip === 'splatter' || el.brushTip === 'stipple' ? 20 : Math.max(6, el.brushSize * 0.12);
-      if (dist(p.raw, last) > spacing) { el.points.push({ x: p.raw.x, y: p.raw.y, seed: Math.random() }); ed.touch(); }
+      if (dist(p.raw, last) > spacingOf(el)) { el.points.push({ x: p.raw.x, y: p.raw.y, seed: Math.random() }); ed.touch(); }
     },
-    up(ed) { if (el) { el = null; ed.commit(); } },
+    up(ed) { if (el) { const e = el.points[el.points.length - 1]; lastEnd = { x: e.x, y: e.y }; el = null; ed.commit(); } },
     cancel(ed) { if (el) ed.deleteElements([el.id], false); el = null; },
     overlay(ed, ctx, s) {
       const r = ed.options.brushSize / 2;
@@ -197,7 +203,7 @@ function stampTool(): Tool {
     overlay(ed, ctx, s) {
       const a = ed.assets.get(ed.selectedAsset.objects);
       if (!a?.image || ed.preview) return;
-      const c = ed.snapPoint(ed.cursor);
+      const c = ed.cursorSnap;
       ctx.save();
       ctx.globalAlpha = 0.55;
       ctx.translate(c.x, c.y);
@@ -224,7 +230,7 @@ function lightTool(): Tool {
     move() {}, up() {},
     overlay(ed, ctx, s) {
       const a = ed.assets.get(ed.selectedAsset.lights);
-      const c = ed.snapPoint(ed.cursor);
+      const c = ed.cursorSnap;
       ctx.save();
       ctx.strokeStyle = a?.color ?? '#ff9838'; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5 / s; ctx.setLineDash([6 / s, 5 / s]);
       ctx.beginPath(); ctx.arc(c.x, c.y, a?.radius ?? 280, 0, Math.PI * 2); ctx.stroke();

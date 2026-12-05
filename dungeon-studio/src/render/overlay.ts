@@ -75,5 +75,15 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number
       ctx.restore();
     }
   }
+  if (ed.guides) {
+    const inv = ctx.getTransform().invertSelf();
+    const a = inv.transformPoint({ x: 0, y: 0 }), b = inv.transformPoint({ x: ctx.canvas.width, y: ctx.canvas.height });
+    ctx.save();
+    ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = 1 / s; ctx.setLineDash([4 / s, 3 / s]);
+    ctx.beginPath();
+    if (ed.guides.x !== null) { ctx.moveTo(ed.guides.x, a.y); ctx.lineTo(ed.guides.x, b.y); }
+    if (ed.guides.y !== null) { ctx.moveTo(a.x, ed.guides.y); ctx.lineTo(b.x, ed.guides.y); }
+    ctx.stroke(); ctx.restore();
+  }
   ed.tools[ed.tool]?.overlay?.(ed, ctx, s);
 }
