@@ -8,6 +8,7 @@ import { collectDropped, isImageFile, type ImportEntry } from '../../assets/impo
 import { importEntries } from '../importer';
 import { MAX_SQUARES, MIN_SQUARES } from '../../core/doc';
 import { canvasToBlob, exportProblem, exportSize, renderToCanvas, safeName } from '../../io/export';
+import { levelCount, levelDoc, levelName } from '../../core/levels';
 import { buildUvtt } from '../../io/uvtt';
 import { saveBinaryFile } from '../../io/platform';
 
@@ -117,7 +118,8 @@ export function ExportDialog() {
   const [lighting, setLighting] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const d = ed.doc;
+  const [lvl, setLvl] = useState(ed.levelIndex);
+  const d = levelDoc(ed.doc, lvl);
   const { w, h } = exportSize(d, ppi);
   const problem = exportProblem(d, ppi);
 
@@ -128,14 +130,15 @@ export function ExportDialog() {
     setError(null); setBusy(kind); await nextFrame();
     try {
       const canvas = renderToCanvas(d, ed.assets, { ppi, grid, lighting });
-      const base = `${safeName(d.title)}_${w}x${h}`;
+      const suffix = levelCount(ed.doc) > 1 ? `_${safeName(levelName(ed.doc, lvl))}` : '';
+      const base = `${safeName(d.title)}${suffix}_${w}x${h}`;
       if (kind === 'png') {
         const ok = await saveBinaryFile(await canvasToBlob(canvas), `${base}.png`, 'PNG image', 'png');
         if (ok) { ed.toast(`Exported ${w}×${h} PNG`); uiStore.close(); }
       } else {
         const b64 = canvas.toDataURL('image/png').split(',')[1];
         const json = JSON.stringify(buildUvtt(d, ed.assets, ppi, b64, lighting));
-        const ok = await saveBinaryFile(new Blob([json], { type: 'application/json' }), `${safeName(d.title)}.dd2vtt`, 'Universal VTT', 'dd2vtt');
+        const ok = await saveBinaryFile(new Blob([json], { type: 'application/json' }), `${safeName(d.title)}${suffix}.dd2vtt`, 'Universal VTT', 'dd2vtt');
         if (ok) { ed.toast('Exported Universal VTT file'); uiStore.close(); }
       }
     } catch (e) {
@@ -159,6 +162,7 @@ export function ExportDialog() {
             </button>
           ))}
         </div>
+        {levelCount(ed.doc) > 1 && <Select label="Level" value={String(lvl)} options={Array.from({ length: levelCount(ed.doc) }, (_, i) => ({ value: String(i), label: levelName(ed.doc, i) }))} onChange={(v) => setLvl(Number(v))} width={160} />}
         <NumField label="Pixels per square" value={ppi} min={10} max={400} onLive={(v) => { setPpi(v); setPreset('custom'); }} onCommit={(v) => { setPpi(v); setPreset('custom'); }} />
         <Check checked={grid} onChange={setGrid} label="Bake grid lines into the image" />
         <Check checked={lighting} onChange={setLighting} label="Bake dynamic lighting & shadows into the image" />

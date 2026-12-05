@@ -1,4 +1,5 @@
 import type { MapDoc } from './types';
+import { relinkActive, stripActive } from './levels';
 
 /**
  * Snapshot history. Snapshots are JSON strings: cheap to compare (so no-op commits are dropped),
@@ -12,14 +13,14 @@ export class History {
   constructor(private maxEntries = 150, private maxBytes = 96 * 1024 * 1024) {}
 
   reset(doc: MapDoc): void {
-    this.stack = [JSON.stringify(doc)];
+    this.stack = [JSON.stringify(stripActive(doc))];
     this.index = 0;
     this.bytes = this.stack[0].length;
   }
 
   /** Returns false when the doc is identical to the current snapshot. */
   push(doc: MapDoc): boolean {
-    const s = JSON.stringify(doc);
+    const s = JSON.stringify(stripActive(doc));
     if (this.index >= 0 && this.stack[this.index] === s) return false;
     for (let i = this.stack.length - 1; i > this.index; i--) this.bytes -= this.stack.pop()!.length;
     this.stack.push(s);
@@ -37,10 +38,10 @@ export class History {
 
   undo(): MapDoc | null {
     if (!this.canUndo) return null;
-    return JSON.parse(this.stack[--this.index]) as MapDoc;
+    return relinkActive(JSON.parse(this.stack[--this.index]) as MapDoc);
   }
   redo(): MapDoc | null {
     if (!this.canRedo) return null;
-    return JSON.parse(this.stack[++this.index]) as MapDoc;
+    return relinkActive(JSON.parse(this.stack[++this.index]) as MapDoc);
   }
 }

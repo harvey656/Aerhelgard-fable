@@ -141,6 +141,22 @@ export function normalizeElement(raw: unknown): MapElement | null {
   }
 }
 
+function normalizeLayer(raw: unknown): Layer | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const l = raw as Record<string, unknown>;
+  const bm = str(l.blendMode, 'source-over') as BlendMode;
+  return {
+    id: str(l.id, '') || uid('lyr'),
+    name: str(l.name, 'Layer'),
+    group: str(l.group, ''),
+    visible: bool(l.visible, true),
+    locked: bool(l.locked, false),
+    opacity: clamp(num(l.opacity, 100), 0, 100),
+    blendMode: BLEND.includes(bm) ? bm : 'source-over',
+    elements: (Array.isArray(l.elements) ? l.elements : []).map(normalizeElement).filter((e): e is MapElement => !!e),
+  };
+}
+
 /** Accepts v1 (original single-file app) and v2 documents; anything missing gets safe defaults. */
 export function normalizeDoc(raw: unknown): MapDoc {
   if (!raw || typeof raw !== 'object') throw new Error('Not a battlemap document.');
@@ -163,27 +179,28 @@ export function normalizeDoc(raw: unknown): MapDoc {
       enabled: bool(sun.enabled, false), color: color(sun.color, '#fff1c2'),
       intensity: clamp(num(sun.intensity, 0.55), 0, 1), angle: num(sun.angle, 135), shadowLength: clamp(num(sun.shadowLength, 85), 0, 500),
     },
-    layers: layersRaw.filter((l) => l && typeof l === 'object').map((l: Record<string, unknown>) => {
-      const bm = str(l.blendMode, 'source-over') as BlendMode;
-      return {
-        id: str(l.id, '') || uid('lyr'),
-        name: str(l.name, 'Layer'),
-        group: str(l.group, ''),
-        visible: bool(l.visible, true),
-        locked: bool(l.locked, false),
-        opacity: clamp(num(l.opacity, 100), 0, 100),
-        blendMode: BLEND.includes(bm) ? bm : 'source-over',
-        elements: (Array.isArray(l.elements) ? l.elements : []).map(normalizeElement).filter((e): e is MapElement => !!e),
-      } satisfies Layer;
-    }),
+    layers: layersRaw.map(normalizeLayer).filter((l): l is Layer => !!l),
   };
   if (!doc.layers.length) doc.layers.push(newLayer('Layer 1', ''));
+  if (Array.isArray(r.levels) && r.levels.length > 1) {
+    const active = clamp(Math.round(num(r.activeLevel, 0)), 0, r.levels.length - 1);
+    doc.levels = r.levels.map((lv: Record<string, unknown>, i: number) => ({
+      id: str(lv?.id, '') || uid('lvl'),
+      name: str(lv?.name, `Level ${i + 1}`).slice(0, 60),
+      // the active level's saved copy is ignored: `layers` above is authoritative
+      layers: i === active ? doc.layers : (Array.isArray(lv?.layers) ? lv.layers : []).map(normalizeLayer).filter((l: Layer | null): l is Layer => !!l),
+    }));
+    doc.levels.forEach((lv) => { if (!lv.layers.length) lv.layers.push(newLayer('Layer 1', '')); });
+    doc.activeLevel = active;
+  }
   // Guarantee unique ids (hand-edited or merged files).
   const seen = new Set<string>();
-  for (const l of doc.layers) {
-    if (seen.has(l.id)) l.id = uid('lyr');
-    seen.add(l.id);
-    for (const e of l.elements) { if (seen.has(e.id)) e.id = uid(); seen.add(e.id); }
+  for (const lv of doc.levels?.map((x) => x.layers) ?? [doc.layers]) {
+    for (const l of lv) {
+      if (seen.has(l.id)) l.id = uid('lyr');
+      seen.add(l.id);
+      for (const e of l.elements) { if (seen.has(e.id)) e.id = uid(); seen.add(e.id); }
+    }
   }
   return doc;
 }

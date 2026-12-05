@@ -5,6 +5,7 @@ import { createDemoDoc, createDoc, newLayer, MAX_SQUARES, MIN_SQUARES } from './
 import { History } from './history';
 import { allElements, cloneElement, elementBounds, findElement, translateElement } from './elements';
 import { clamp, snapValue, unionRect, type Rect } from './geometry';
+import { addLevel, levelIndex, removeLevel, renameLevel, switchLevel } from './levels';
 import { collectLines, nearest, rectProbes, type Guides } from './snap';
 import { uid } from './ids';
 import { AssetLibrary } from '../assets/library';
@@ -31,7 +32,7 @@ export class Editor {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
     defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', portalKind: 'door', portalWidth: 1, portalOpen: false, portalFlip: false,
   };
-  view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true };
+  view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true, showBelow: true };
   selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch' };
 
   /** Document file state: display name plus an opaque platform token (file handle / path). */
@@ -118,6 +119,24 @@ export class Editor {
   redo(): void {
     const d = this.history.redo();
     if (d) { this.setDoc(d, { resetHistory: false }); this.dirty = true; }
+  }
+
+  // ------------------------------------------------------------ levels
+  get levelIndex(): number { return levelIndex(this.doc); }
+  /** Switching is a view change, not an undo step. */
+  switchLevel(i: number): void {
+    if (!switchLevel(this.doc, i)) return;
+    this.afterLevelChange();
+  }
+  addLevel(copy = false): void { addLevel(this.doc, copy); this.afterLevelChange(); this.commit(); }
+  deleteLevel(i = this.levelIndex): void { if (removeLevel(this.doc, i)) { this.afterLevelChange(); this.commit(); } }
+  renameLevel(i: number, name: string): void { renameLevel(this.doc, i, name); this.commit(); }
+  private afterLevelChange(): void {
+    this.selection = [];
+    const usable = this.doc.layers.filter((l) => !l.locked && l.visible);
+    this.activeLayerId = (usable.find((l) => /room|floor/i.test(l.name)) ?? usable[0] ?? this.doc.layers[0]).id;
+    this.preview = null;
+    this.emit('doc', 'selection', 'meta');
   }
 
   /** Re-render and notify without creating an undo step (live slider drags). */

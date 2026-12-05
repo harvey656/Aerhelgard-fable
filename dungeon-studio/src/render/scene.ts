@@ -14,6 +14,8 @@ export interface SceneOptions {
   backdrop: boolean;
   /** Live viewport (cache + cull) vs. export (exact scale, everything drawn). Defaults to `backdrop`. */
   live?: boolean;
+  /** Layers of another level drawn faintly underneath (live view only). */
+  underlay?: MapDoc['layers'] | null;
   /** A not-yet-committed element shown while drawing. */
   preview?: { layerId: string; el: MapElement } | null;
 }
@@ -54,6 +56,18 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
 
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, mapW, mapH); ctx.clip();
+
+  if (opts.underlay?.length) {
+    setWallCuts(collectCuts({ layers: opts.underlay } as MapDoc));
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    for (let l = opts.underlay.length - 1; l >= 0; l--) {
+      if (!opts.underlay[l].visible) continue;
+      for (const el of sortedByHeight(opts.underlay[l].elements)) drawElement(ctx, el, assets);
+    }
+    ctx.restore();
+    setWallCuts(collectCuts(doc));
+  }
 
   for (let l = doc.layers.length - 1; l >= 0; l--) {
     const layer = doc.layers[l];

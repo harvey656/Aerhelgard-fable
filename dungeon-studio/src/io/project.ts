@@ -17,10 +17,11 @@ export interface ProjectFile {
   emptyFolders: { category: AssetCategory; path: string }[];
 }
 
+import { stripActive } from '../core/levels';
 export function serializeProject(ed: Editor): string {
   const file: ProjectFile = {
     format: FORMAT_ID, version: FORMAT_VERSION, savedAt: new Date().toISOString(),
-    doc: ed.doc, assets: ed.assets.serializeCustom(), emptyFolders: ed.assets.emptyFolders,
+    doc: stripActive(ed.doc), assets: ed.assets.serializeCustom(), emptyFolders: ed.assets.emptyFolders,
   };
   return JSON.stringify(file);
 }

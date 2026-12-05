@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Editor } from '../core/editor';
 import { useEditor, useTopics } from './hooks';
-import { loadSample, newProject, openProject, saveProject } from './actions';
+import { deleteLevel, loadSample, newProject, openProject, saveProject } from './actions';
+import { levelCount } from '../core/levels';
 import { uiStore } from './ui-store';
 import { LayersIcon } from './icons';
 
@@ -47,7 +48,16 @@ function buildMenus(ed: Editor): Menu[] {
       { label: 'Move Layer Up', run: () => ed.moveLayer(ed.activeLayerId, -1) },
       { label: 'Move Layer Down', run: () => ed.moveLayer(ed.activeLayerId, 1) },
     ] },
+    { label: 'Level', items: [
+      { label: 'New Level', run: () => ed.addLevel(false) },
+      { label: 'Duplicate Level', run: () => ed.addLevel(true) },
+      { label: 'Delete Level', run: () => void deleteLevel(ed), enabled: levelCount(ed.doc) > 1 },
+      { sep: true, label: '' },
+      { label: 'Level Above', shortcut: 'PgUp', run: () => ed.switchLevel(ed.levelIndex + 1), enabled: ed.levelIndex < levelCount(ed.doc) - 1 },
+      { label: 'Level Below', shortcut: 'PgDn', run: () => ed.switchLevel(ed.levelIndex - 1), enabled: ed.levelIndex > 0 },
+    ] },
     { label: 'View', items: [
+      { label: 'Show Level Below', checked: ed.view.showBelow, run: () => { ed.view.showBelow = !ed.view.showBelow; ed.emit('view'); } },
       { label: 'Tactical Grid', shortcut: 'G', checked: ed.view.showGrid, run: () => { ed.view.showGrid = !ed.view.showGrid; ed.emit('view'); } },
       { label: 'Dynamic Lighting & Shadows', shortcut: 'Shift+L', checked: ed.view.showLighting, run: () => { ed.view.showLighting = !ed.view.showLighting; ed.emit('view'); } },
       { label: 'Snap to Grid', checked: ed.view.snap, run: () => { ed.view.snap = !ed.view.snap; ed.emit('view'); } },

@@ -1,5 +1,6 @@
 import type { Editor } from '../core/editor';
 import { renderScene } from '../render/scene';
+import { layersOfLevel } from '../core/levels';
 import { drawOverlay } from '../render/overlay';
 import type { Pointer } from '../tools';
 import { clamp } from '../core/geometry';
@@ -77,6 +78,7 @@ export class ViewportController {
     ctx.setTransform(dpr * ed.view.zoom, 0, 0, dpr * ed.view.zoom, dpr * ed.view.camX, dpr * ed.view.camY);
     renderScene(ctx, ed.doc, ed.assets, {
       showGrid: ed.view.showGrid, showLighting: ed.view.showLighting, backdrop: true, preview: ed.preview,
+      underlay: ed.view.showBelow && ed.levelIndex > 0 ? layersOfLevel(ed.doc, ed.levelIndex - 1) : null,
     });
     drawOverlay(ctx, ed, ed.view.zoom);
     this.canvas.style.cursor = this.panning ? 'grabbing' : this.spaceDown ? 'grab' : ed.tools[ed.tool].cursor(ed);

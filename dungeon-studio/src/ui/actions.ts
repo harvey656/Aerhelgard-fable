@@ -4,6 +4,7 @@ import { openProjectText, serializeProject } from '../io/project';
 import { openProjectFile, readProjectPath, saveProjectFile } from '../io/platform';
 import { safeName } from '../io/export';
 import { uiStore } from './ui-store';
+import { levelHasContent, levelName } from '../core/levels';
 
 /** Ask what to do with unsaved work. Resolves true if it is safe to continue. */
 export async function guardUnsaved(ed: Editor, verb = 'continue'): Promise<boolean> {
@@ -63,4 +64,16 @@ export async function loadSample(ed: Editor): Promise<void> {
   if (!(await guardUnsaved(ed, 'load the sample map'))) return;
   ed.loadDemo();
   ed.toast('Loaded the sample tavern map');
+}
+
+export async function deleteLevel(ed: Editor): Promise<void> {
+  const i = ed.levelIndex;
+  if (levelHasContent(ed.doc, i)) {
+    const r = await uiStore.ask({
+      title: 'Delete level?', message: `“${levelName(ed.doc, i)}” and everything on it will be removed. You can undo this.`,
+      buttons: [{ id: 'no', label: 'Cancel' }, { id: 'yes', label: 'Delete level', danger: true }],
+    });
+    if (r !== 'yes') return;
+  }
+  ed.deleteLevel(i);
 }

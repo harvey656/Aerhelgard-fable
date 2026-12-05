@@ -99,6 +99,9 @@ export interface Sunlight {
   shadowLength: number; // px of shadow per 10 ft of height
 }
 
+/** A floor of the map. The active level's layers live in `MapDoc.layers`; the others are stored here. */
+export interface Level { id: string; name: string; layers: Layer[] }
+
 export interface MapDoc {
   title: string;
   cols: number;
@@ -109,7 +112,9 @@ export interface MapDoc {
   ambientColor: string;
   ambientDarkness: number; // 0..1
   sunlight: Sunlight;
-  layers: Layer[];      // index 0 = top of stack, drawn last
+  layers: Layer[];      // layers of the ACTIVE level; index 0 = top of stack, drawn last
+  levels?: Level[];     // absent on single-level maps; the entry for `activeLevel` is stale by design
+  activeLevel?: number;
 }
 
 export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'ellipse' | 'stamp' | 'light' | 'ruler' | 'eraser' | 'pan';
@@ -132,5 +137,5 @@ export interface ToolOptions {
 
 export interface ViewState {
   camX: number; camY: number; zoom: number;
-  showGrid: boolean; showLighting: boolean; snap: boolean;
+  showGrid: boolean; showLighting: boolean; snap: boolean; showBelow: boolean;
 }

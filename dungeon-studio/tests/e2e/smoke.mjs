@@ -359,6 +359,43 @@ try {
   await page.keyboard.press('Escape');
   await ev(() => { editor.doc.cols = 24; editor.doc.rows = 16; editor.touch(); });
 
+  console.log('Levels');
+  const lv0 = await count();
+  await page.click('.level-add');
+  ok(await ev(() => editor.levelIndex === 1 && editor.doc.levels.length === 2), 'new level is created and active');
+  ok((await count()) === 0 && (await page.locator('.level-tab').count()) === 2, 'new level is empty and shows two tabs');
+  await tool('box');
+  await drag(await w2s(3 * G, 3 * G), await w2s(6 * G, 6 * G), 6);
+  ok((await count()) === 1, 'can draw on the second level');
+  await page.click('.level-tab >> nth=0');
+  ok((await count()) === lv0 && (await ev(() => editor.levelIndex)) === 0, 'switching back restores the first level');
+  await page.keyboard.press('PageUp');
+  ok((await ev(() => editor.levelIndex)) === 1 && (await count()) === 1, 'PageUp goes to the level above');
+  await page.keyboard.press('PageDown');
+  ok((await ev(() => editor.levelIndex)) === 0, 'PageDown goes to the level below');
+  await page.keyboard.press('PageUp');
+  await page.dblclick('.level-tab >> nth=1');
+  await page.fill('.level-input', 'Cellar'); await page.keyboard.press('Enter');
+  ok(await ev(() => editor.doc.levels[1].name === 'Cellar'), 'level can be renamed');
+  await ev(() => editor.undo()); // undo the rename
+  await ev(() => editor.undo()); // undo the box
+  ok(await ev(() => editor.levelIndex === 1 && editor.doc.layers.flatMap((l) => l.elements).length === 0), 'undo works inside a level');
+  await ev(() => editor.redo()); await ev(() => editor.redo());
+  const [lvDl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+  const lvPath = path.join(OUT, 'levels.dps'); await lvDl.saveAs(lvPath);
+  const lvFile = JSON.parse(readFileSync(lvPath, 'utf8'));
+  ok(lvFile.doc.levels.length === 2 && lvFile.doc.levels[1].layers.length === 0 && lvFile.doc.activeLevel === 1, 'saved file stores both levels without duplicating the active one');
+  await page.click('text=File'); await page.click('text=Load Sample Tavern');
+  const [lvChooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]);
+  await lvChooser.setFiles(lvPath);
+  await page.waitForFunction(() => editor.doc.levels?.length === 2);
+  ok((await ev(() => editor.levelIndex)) === 1 && (await count()) === 1, 'reopened project restores levels and the active level');
+  await page.click('.level-tab >> nth=0');
+  ok((await count()) === lv0, 'first level content survived save and reopen');
+  await ev(() => { editor.deleteLevel(1); });
+  ok(await ev(() => !editor.doc.levels && editor.doc.layers.flatMap((l) => l.elements).length > 0), 'deleting the extra level returns to a single-level map');
+  await ev(() => { editor.doc.cols = 24; editor.doc.rows = 16; editor.touch(); });
+
   console.log('Crash recovery');
   await ev(() => { editor.doc.title = 'Recovery Probe'; editor.commit(); });
   await page.waitForTimeout(1900); // autosave debounce

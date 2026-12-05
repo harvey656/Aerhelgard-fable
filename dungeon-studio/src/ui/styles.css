@@ -83,6 +83,13 @@ input[type=checkbox] { accent-color: var(--accent); }
 .doctab { height: 26px; background: var(--bg1); border-bottom: 1px solid var(--border); display: flex; align-items: flex-end; flex: none; }
 .doc-title { background: var(--bg2); border: 0; border-top: 2px solid var(--accent); padding: 4px 12px; cursor: pointer; display: flex; gap: 8px; align-items: center; height: 100%; }
 .dirty { color: var(--amber); }
+.level-tabs { display: flex; align-items: flex-end; gap: 1px; margin-left: 8px; height: 100%; }
+.level-tab { background: transparent; border: 0; border-top: 2px solid transparent; padding: 4px 10px; cursor: pointer; color: var(--muted); height: 100%; }
+.level-tab:hover { background: var(--bg3); color: var(--text); }
+.level-tab.active { background: var(--bg2); border-top-color: var(--amber); color: #fff; }
+.level-add { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 10px; height: 100%; font-size: 15px; }
+.level-add:hover { color: #fff; background: var(--bg3); }
+.level-input { width: 110px; height: 20px; align-self: center; margin: 0 4px; }
 .viewport { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
 .viewport canvas { display: block; position: absolute; inset: 0; }
 .viewport.dragging { outline: 2px dashed var(--accent2); outline-offset: -4px; }
