@@ -2,7 +2,7 @@ import type { MapElement, ShadowShape } from '../../core/types';
 import { useEditor, useTopics } from '../hooks';
 import { Check, ColorField, NumField, Select, Slider } from '../controls';
 import { findElement, typeLabel } from '../../core/elements';
-import { PORTAL_DEFAULTS, PORTAL_KINDS } from '../../core/portals';
+import { PORTAL_DEFAULTS, PORTAL_KINDS, PORTAL_STYLES, STYLE_COLOR, portalStyleFor } from '../../core/portals';
 
 const SHAPES: { value: ShadowShape; label: string }[] = [
   { value: 'auto', label: 'Auto (from asset)' }, { value: 'rect', label: 'Rotated Box' }, { value: 'circle', label: 'Circular / Pillar' }, { value: 'custom', label: 'Polygon / Alpha' },
@@ -84,7 +84,8 @@ export function InspectorPanel() {
           {!many && el.type === 'portal' && (
             <>
               <Select label="Type" value={el.kind} width={150} options={PORTAL_KINDS}
-                onChange={(v) => edit((e) => { if (e.type === 'portal') { const d = PORTAL_DEFAULTS[v]; e.kind = v; e.cutsWall = d.cutsWall; e.blocksLight = d.blocksLight; e.color = d.color; } })} />
+                onChange={(v) => edit((e) => { if (e.type === 'portal') { const d = PORTAL_DEFAULTS[v]; e.kind = v; e.style = portalStyleFor(v, e.style); e.cutsWall = d.cutsWall; e.blocksLight = d.blocksLight; e.color = STYLE_COLOR[e.style]; } })} />
+              {PORTAL_STYLES[el.kind] && <Select label="Style" value={el.style} width={150} options={PORTAL_STYLES[el.kind]!} onChange={(v) => edit((e) => { if (e.type === 'portal') { e.style = v; e.color = STYLE_COLOR[v]; } })} />}
               <div class="row">
                 <NumField label="W" value={Math.round(el.w)} min={10} onCommit={(v) => edit((e) => { if (e.type === 'portal') e.w = v; })} width={70} />
                 <NumField label="Rot" value={Math.round(el.rotation)} onCommit={(v) => edit((e) => { if (e.type === 'portal') e.rotation = v; })} width={70} suffix="°" />

@@ -1,4 +1,5 @@
-import type { BlendMode, Layer, MapDoc, MapElement, PortalKind, Pt, ShadowShape, Sunlight } from './types';
+import { PORTAL_DEFAULTS } from './portals';
+import type { BlendMode, Layer, MapDoc, MapElement, PortalKind, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
@@ -119,7 +120,7 @@ export function normalizeElement(raw: unknown): MapElement | null {
     case 'portal': {
       const kinds = ['door', 'double', 'window', 'arch', 'gate', 'secret', 'opening'];
       const kind = (kinds.includes(str(r.kind, 'door')) ? str(r.kind, 'door') : 'door') as PortalKind;
-      return { ...base, type: 'portal', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 70), 10, 1000), thickness: clamp(num(r.thickness, 14), 2, 80), kind, open: bool(r.open, false), flip: bool(r.flip, false), cutsWall: bool(r.cutsWall, true), color: color(r.color, '#8a5a2b') };
+      return { ...base, type: 'portal', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 70), 10, 1000), thickness: clamp(num(r.thickness, 14), 2, 80), kind, style: ((['wood', 'banded', 'iron', 'stone', 'glass', 'barred', 'shuttered'].includes(str(r.style, '')) ? str(r.style, '') : PORTAL_DEFAULTS[kind].style) as PortalStyle), open: bool(r.open, false), flip: bool(r.flip, false), cutsWall: bool(r.cutsWall, true), color: color(r.color, '#8a5a2b') };
     }
     case 'polygon': {
       const pts = points(r.points);

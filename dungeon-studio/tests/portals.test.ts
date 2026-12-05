@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flattenPath } from '../src/core/path';
-import { cutPolyline, cutSegment, nearestWall, snapAlongWall, wallRuns } from '../src/core/portals';
+import { cutPolyline, cutSegment, nearestWall, portalStyleFor, snapAlongWall, wallRuns } from '../src/core/portals';
 import { collectScene, makeBox, makePortal, makeWall, makeWallPath } from '../src/core/elements';
 import { createDoc, normalizeDoc } from '../src/core/doc';
 
@@ -95,5 +95,23 @@ describe('persistence', () => {
     const d = normalizeDoc({ layers: [{ elements: [{ type: 'wallpath', points: [{ x: 0, y: 0 }] }, { type: 'portal', kind: 'banana', x: 1, y: 2 }] }] });
     expect(d.layers[0].elements).toHaveLength(1);
     expect(d.layers[0].elements[0].type === 'portal' && d.layers[0].elements[0].kind).toBe('door');
+  });
+});
+
+describe('portal styles', () => {
+  it('only keeps styles a kind offers', () => {
+    expect(portalStyleFor('door', 'banded')).toBe('banded');
+    expect(portalStyleFor('window', 'banded')).toBe('glass');
+    expect(portalStyleFor('gate', 'stone')).toBe('iron');
+  });
+  it('defaults and persists style', () => {
+    const d = createDoc();
+    d.layers[0].elements.push(makePortal({ x: 0, y: 0, kind: 'window', style: 'barred' }), makePortal({ x: 0, y: 0, kind: 'door' }));
+    const back = normalizeDoc(JSON.parse(JSON.stringify(d)));
+    const [a, b] = back.layers[0].elements;
+    expect(a.type === 'portal' && a.style).toBe('barred');
+    expect(b.type === 'portal' && b.style).toBe('wood');
+    const old = normalizeDoc({ layers: [{ elements: [{ type: 'portal', kind: 'gate', x: 0, y: 0 }] }] });
+    expect(old.layers[0].elements[0].type === 'portal' && (old.layers[0].elements[0] as { style: string }).style).toBe('iron');
   });
 });

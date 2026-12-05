@@ -1,5 +1,5 @@
 import type { BrushTip } from '../core/types';
-import { PORTAL_KINDS } from '../core/portals';
+import { PORTAL_KINDS, PORTAL_STYLES, portalStyleFor } from '../core/portals';
 import { useEditor, useTopics } from './hooks';
 import { Check, ColorField, IconButton, Select, Slider } from './controls';
 import { Spline, Waypoints, Minus, FlipHorizontal2, Magnet, Redo2, Undo2, Grid3x3, Lightbulb, ChevronsUp, ChevronsDown } from './icons';
@@ -59,7 +59,8 @@ export function OptionsBar() {
       )}
       {t === 'portal' && (
         <div class="opt-group">
-          <Select label="Type" value={o.portalKind} options={PORTAL_KINDS} onChange={(v) => set('portalKind', v)} width={130} />
+          <Select label="Type" value={o.portalKind} options={PORTAL_KINDS} onChange={(v) => { set('portalKind', v); set('portalStyle', portalStyleFor(v, o.portalStyle)); }} width={130} />
+          {PORTAL_STYLES[o.portalKind] && <Select label="Style" value={portalStyleFor(o.portalKind, o.portalStyle)} options={PORTAL_STYLES[o.portalKind]!} onChange={(v) => set('portalStyle', v)} width={110} />}
           <Slider label="Width" value={o.portalWidth} min={0.5} max={4} step={0.5} format={(v) => `${v} sq`} onCommit={(v) => set('portalWidth', v)} onLive={(v) => set('portalWidth', v)} width={150} />
           <Check checked={o.portalOpen} onChange={(v) => set('portalOpen', v)} label="Open" />
           <IconButton title="Flip swing (F)" active={o.portalFlip} onClick={() => set('portalFlip', !o.portalFlip)}><FlipHorizontal2 size={15} /></IconButton>

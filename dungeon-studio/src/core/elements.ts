@@ -67,7 +67,7 @@ export function makePortal(p: Partial<PortalEl> & Pick<PortalEl, 'x' | 'y'>): Po
   const kind = p.kind ?? 'door';
   const d = PORTAL_DEFAULTS[kind];
   return {
-    id: uid(), type: 'portal', rotation: 0, w: 70, thickness: 14, kind, open: false, flip: false, cutsWall: d.cutsWall, color: d.color,
+    id: uid(), type: 'portal', rotation: 0, w: 70, thickness: 14, kind, style: d.style, open: false, flip: false, cutsWall: d.cutsWall, color: d.color,
     ...common({ height: 10, dropShadow: false, blocksLight: d.blocksLight }), ...p,
   };
 }

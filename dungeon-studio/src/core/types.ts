@@ -48,6 +48,7 @@ export interface WallPathEl extends ElementBase {
   smooth: boolean;
   assetId: string; thickness: number;
 }
+export type PortalStyle = 'wood' | 'banded' | 'iron' | 'stone' | 'glass' | 'barred' | 'shuttered';
 export type PortalKind = 'door' | 'double' | 'window' | 'arch' | 'gate' | 'secret' | 'opening';
 /** An opening in a wall (door, window…). `w` runs along the wall, `thickness` across it. */
 export interface PortalEl extends ElementBase {
@@ -55,6 +56,7 @@ export interface PortalEl extends ElementBase {
   x: number; y: number; rotation: number;
   w: number; thickness: number;
   kind: PortalKind;
+  style: PortalStyle;
   open: boolean;
   flip: boolean;        // which side the door swings to
   cutsWall: boolean;    // removes the wall under it (visuals, shadows, VTT line of sight)
@@ -130,6 +132,7 @@ export interface ToolOptions {
   stampRotation: number;
   wallMode: 'line' | 'chain' | 'curve';
   portalKind: PortalKind;
+  portalStyle: PortalStyle;
   portalWidth: number;   // in grid squares
   portalOpen: boolean;
   portalFlip: boolean;

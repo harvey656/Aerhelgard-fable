@@ -1,4 +1,4 @@
-import type { MapDoc, MapElement, PortalEl, PortalKind, Pt } from './types';
+import type { MapDoc, MapElement, PortalEl, PortalKind, PortalStyle, Pt } from './types';
 import { DEG, clamp, rotatePoint, snapValue } from './geometry';
 import { flattenPath } from './path';
 
@@ -8,14 +8,25 @@ export const PORTAL_KINDS: { value: PortalKind; label: string }[] = [
 ];
 
 /** Per-kind defaults: does it cut the wall, and does it block light while closed? */
-export const PORTAL_DEFAULTS: Record<PortalKind, { cutsWall: boolean; blocksLight: boolean; color: string }> = {
-  door: { cutsWall: true, blocksLight: true, color: '#8a5a2b' },
-  double: { cutsWall: true, blocksLight: true, color: '#8a5a2b' },
-  window: { cutsWall: true, blocksLight: false, color: '#9ccfe8' },
-  arch: { cutsWall: true, blocksLight: false, color: '#6b6e75' },
-  gate: { cutsWall: true, blocksLight: false, color: '#3a3d42' },
-  secret: { cutsWall: false, blocksLight: true, color: '#8a5a2b' },
-  opening: { cutsWall: true, blocksLight: false, color: '#6b6e75' },
+export const PORTAL_DEFAULTS: Record<PortalKind, { cutsWall: boolean; blocksLight: boolean; color: string; style: PortalStyle }> = {
+  door: { cutsWall: true, blocksLight: true, color: '#8a5a2b', style: 'wood' },
+  double: { cutsWall: true, blocksLight: true, color: '#8a5a2b', style: 'wood' },
+  window: { cutsWall: true, blocksLight: false, color: '#9ccfe8', style: 'glass' },
+  arch: { cutsWall: true, blocksLight: false, color: '#7d8088', style: 'stone' },
+  gate: { cutsWall: true, blocksLight: false, color: '#3a3d42', style: 'iron' },
+  secret: { cutsWall: false, blocksLight: true, color: '#8a5a2b', style: 'wood' },
+  opening: { cutsWall: true, blocksLight: false, color: '#7d8088', style: 'stone' },
+};
+
+const WOOD_STYLES: { value: PortalStyle; label: string }[] = [{ value: 'wood', label: 'Wood' }, { value: 'banded', label: 'Iron-banded' }, { value: 'iron', label: 'Iron' }, { value: 'stone', label: 'Stone' }];
+/** Art variants offered for each kind (kinds without an entry have a single look). */
+export const PORTAL_STYLES: Partial<Record<PortalKind, { value: PortalStyle; label: string }[]>> = {
+  door: WOOD_STYLES, double: WOOD_STYLES, secret: WOOD_STYLES,
+  window: [{ value: 'glass', label: 'Glass' }, { value: 'barred', label: 'Barred' }, { value: 'shuttered', label: 'Shuttered' }],
+};
+
+export const STYLE_COLOR: Record<PortalStyle, string> = {
+  wood: '#8a5a2b', banded: '#7a4f26', iron: '#4b4f58', stone: '#8a8c93', glass: '#9ccfe8', barred: '#9ccfe8', shuttered: '#8a5a2b',
 };
 
 export interface Seg { a: Pt; b: Pt }
@@ -146,4 +157,10 @@ export function snapAlongWall(hit: WallHit, grid: number): WallHit {
   if (r < 0.01 || r > 179.99) return { ...hit, x: snapValue(hit.x, grid / 2) };
   if (Math.abs(r - 90) < 0.01) return { ...hit, y: snapValue(hit.y, grid / 2) };
   return hit;
+}
+
+/** Keeps a style choice only if that kind offers it. */
+export function portalStyleFor(kind: PortalKind, style: PortalStyle): PortalStyle {
+  const list = PORTAL_STYLES[kind];
+  return list?.some((s) => s.value === style) ? style : PORTAL_DEFAULTS[kind].style;
 }

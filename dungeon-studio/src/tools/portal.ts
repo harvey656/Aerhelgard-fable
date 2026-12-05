@@ -1,7 +1,7 @@
 import type { Editor } from '../core/editor';
 import type { PortalEl } from '../core/types';
 import { makePortal } from '../core/elements';
-import { PORTAL_DEFAULTS, nearestWall, snapAlongWall, wallRuns } from '../core/portals';
+import { PORTAL_DEFAULTS, STYLE_COLOR, nearestWall, portalStyleFor, snapAlongWall, wallRuns } from '../core/portals';
 import { drawPortal } from '../render/portal';
 import { layerOk } from './util';
 import type { Tool } from './types';
@@ -31,9 +31,10 @@ export function portalTool(): Tool {
   let ghost: Place | null = null;
   const build = (ed: Editor, pl: Place) => {
     const o = ed.options;
+    const style = portalStyleFor(o.portalKind, o.portalStyle);
     return makePortal({
       x: pl.x, y: pl.y, rotation: pl.rotation, thickness: pl.thickness, w: o.portalWidth * ed.doc.gridSize,
-      kind: o.portalKind, open: o.portalOpen, flip: o.portalFlip,
+      kind: o.portalKind, style, color: STYLE_COLOR[style], open: o.portalOpen, flip: o.portalFlip,
     });
   };
   return {
