@@ -65,6 +65,13 @@ export function OptionsBar() {
           <Select label="Font" value={o.labelFont} options={LABEL_FONTS} onChange={(v) => set('labelFont', v)} width={120} />
         </div>
       )}
+      {t === 'stairs' && (
+        <div class="opt-group">
+          <Select label="Direction" value={o.stairsDir} options={[{ value: 'up', label: 'Up' }, { value: 'down', label: 'Down' }]} onChange={(v) => set('stairsDir', v as 'up' | 'down')} width={90} />
+          <Select label="Style" value={o.stairsStyle} options={[{ value: 'stone', label: 'Stone' }, { value: 'wood', label: 'Wood' }, { value: 'spiral', label: 'Spiral' }]} onChange={(v) => set('stairsStyle', v as typeof o.stairsStyle)} width={100} />
+          <Slider label="Width" value={o.stairsWidth} min={1} max={6} step={0.5} format={(v) => `${v} sq`} onCommit={(v) => set('stairsWidth', v)} onLive={(v) => set('stairsWidth', v)} width={150} />
+        </div>
+      )}
       {t === 'portal' && (
         <div class="opt-group">
           <Select label="Type" value={o.portalKind} options={PORTAL_KINDS} onChange={(v) => { set('portalKind', v); set('portalStyle', portalStyleFor(v, o.portalStyle)); }} width={130} />

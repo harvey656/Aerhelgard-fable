@@ -18,6 +18,8 @@ npm run test:e2e     # browser smoke test (Playwright)
 
 ## Features
 
+- Stairs (S): click to place, drag to aim the run; up, down (drawn sunk below the floor with a shaded stairwell) and spiral, in stone or wood. A staircase can create its reversed partner on the adjacent level and jump to it.
+- Lighting: Fast (hard shadows) or Ray traced (soft shadows from sized light sources, Low–Ultra quality, glow and bounce). Lights multiply over the artwork rather than adding white, so lit areas keep their true colours. Light 'Source size' sets shadow softness.
 - Levels: multiple floors per map, shown as tabs next to the map title. PgUp/PgDn switches, Shift-click + duplicates the current level, the level below shows faintly underneath, and export picks a level or all levels (one PNG or .dd2vtt per level, since Universal VTT has no multi-level concept).
 - Layers and groups: visibility, lock, opacity, blend modes, drag-to-reorder.
 - Tools: select/transform, rooms (box, ellipse, polygon), walls (line, chain, curve), doors and windows, terrain brush, stamps, lights, measure, eraser, pan.

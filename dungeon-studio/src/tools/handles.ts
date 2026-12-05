@@ -15,7 +15,7 @@ export interface RotRect { cx: number; cy: number; w: number; h: number; rot: nu
 
 export function rectOf(el: MapElement): RotRect | null {
   if (el.type === 'box' || el.type === 'wallbox') return { cx: el.x + el.w / 2, cy: el.y + el.h / 2, w: el.w, h: el.h, rot: 0 };
-  if (el.type === 'stamp') return { cx: el.x, cy: el.y, w: el.w, h: el.h, rot: el.rotation || 0 };
+  if (el.type === 'stamp' || el.type === 'stairs') return { cx: el.x, cy: el.y, w: el.w, h: el.h, rot: el.rotation || 0 };
   if (el.type === 'portal') return { cx: el.x, cy: el.y, w: el.w, h: el.thickness, rot: el.rotation || 0 };
   return null;
 }
@@ -31,7 +31,7 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
       const p = rotatePoint({ x: (dx * r.w) / 2, y: (dy * r.h) / 2 }, rot);
       out.push({ kind: kind as HandleKind, x: r.cx + p.x, y: r.cy + p.y });
     }
-    if (el.type === 'stamp') {
+    if (el.type === 'stamp' || el.type === 'stairs') {
       const p = rotatePoint({ x: 0, y: -r.h / 2 - 28 / zoom }, rot);
       out.push({ kind: 'rotate', x: r.cx + p.x, y: r.cy + p.y });
     }

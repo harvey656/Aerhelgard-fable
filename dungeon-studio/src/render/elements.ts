@@ -6,6 +6,7 @@ import { flattenPath } from '../core/path';
 import { portalCorners } from '../core/portals';
 import { rectsIntersect, boundsOfPoints } from '../core/geometry';
 import { drawPortal } from './portal';
+import { drawStairs } from './stairs';
 import { drawLabel, type LabelMode } from './label';
 import { drawTerrain } from './terrain';
 import { scaleOf } from './surface';
@@ -132,6 +133,7 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
       break;
     }
     case 'portal': drawPortal(ctx, el); break;
+    case 'stairs': drawStairs(ctx, el); break;
     case 'label': if (!el.aboveLight) drawLabel(ctx, el, labelMode); break;
     case 'stamp': {
       const a = assets.get(el.assetId);

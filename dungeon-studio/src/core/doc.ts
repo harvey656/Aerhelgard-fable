@@ -1,5 +1,5 @@
 import { PORTAL_DEFAULTS } from './portals';
-import type { LightingSettings, LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
+import type { LightingSettings, LabelFont, BlendMode, Layer, MapDoc, MapElement, PortalKind, StairsStyle, PortalStyle, Pt, ShadowShape, Sunlight } from './types';
 import { clamp } from './geometry';
 import { uid } from './ids';
 import { makeBox, makeLight, makeStamp, makeWallBox } from './elements';
@@ -125,6 +125,12 @@ export function normalizeElement(raw: unknown): MapElement | null {
       const pts = points(r.points);
       if (pts.length < 2) return null;
       return { ...base, type: 'wallpath', points: pts, closed: bool(r.closed, false) && pts.length >= 3, smooth: bool(r.smooth, false), assetId: str(r.assetId, 'wall_stone'), thickness: clamp(num(r.thickness, 14), 2, 80) };
+    }
+    case 'stairs': {
+      const dir = r.dir === 'down' ? 'down' : 'up';
+      const style = (['stone', 'wood', 'spiral'].includes(str(r.style, '')) ? str(r.style, '') : 'stone') as StairsStyle;
+      const h = clamp(num(r.h, 140), 20, 2000);
+      return { ...base, type: 'stairs', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 140), 20, 2000), h, dir, style, steps: Math.round(clamp(num(r.steps, Math.round(h / 20)), 2, 60)), linkId: typeof r.linkId === 'string' ? r.linkId : undefined };
     }
     case 'portal': {
       const kinds = ['door', 'double', 'window', 'arch', 'gate', 'secret', 'opening'];

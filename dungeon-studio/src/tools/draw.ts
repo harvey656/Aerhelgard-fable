@@ -7,6 +7,7 @@ import type { Pt } from '../core/types';
 import type { Pointer, Tool } from './types';
 import { layerOk } from './util';
 import { wallTool } from './wall';
+import { stairsTool } from './stairs';
 import { portalTool } from './portal';
 import { rulerTool } from './measure';
 import { labelTool } from './label';
@@ -240,6 +241,6 @@ function panTool(): Tool {
 }
 
 export const drawTools = (): Record<Exclude<ToolId, 'select'>, Tool> => ({
-  box: rectTool('box'), wallbox: rectTool('wallbox'), ellipse: rectTool('ellipse'), wall: wallTool(), portal: portalTool(), ruler: rulerTool(), label: labelTool(), polygon: polygonTool(),
+  box: rectTool('box'), wallbox: rectTool('wallbox'), ellipse: rectTool('ellipse'), wall: wallTool(), portal: portalTool(), stairs: stairsTool(), ruler: rulerTool(), label: labelTool(), polygon: polygonTool(),
   terrain: terrainTool(), stamp: stampTool(), light: lightTool(), eraser: eraserTool(), pan: panTool(),
 });

@@ -385,6 +385,20 @@ try {
   await page.keyboard.press('Escape');
   await ev(() => { editor.doc.cols = 24; editor.doc.rows = 16; editor.touch(); });
 
+  console.log('Stairs');
+  {
+    await page.keyboard.press('s');
+    ok((await ev(() => editor.tool)) === 'stairs', 'S selects the stairs tool');
+    const a = await sq(4, 9), b = await sq(4, 7);
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up();
+    const st = await ev(() => { const e = editor.selectedElements()[0]; return e && { type: e.type, rot: e.rotation, dir: e.dir }; });
+    ok(st && st.type === 'stairs' && st.dir === 'up' && Math.abs(((st.rot % 360) + 360) % 360) < 1, 'drag places stairs aimed along the drag');
+    await ev(() => { editor.mutateSelected((e) => { e.dir = 'down'; }); editor.commit(); });
+    await page.keyboard.press('Control+z');
+    ok((await ev(() => editor.selectedElements()[0]?.dir)) === 'up', 'stairs direction edit is undoable');
+    await page.keyboard.press('v');
+  }
+
   console.log('Levels');
   const lv0 = await count();
   await page.click('.level-add');

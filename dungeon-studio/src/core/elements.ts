@@ -1,5 +1,5 @@
 import type {
-  BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
+  BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, StairsEl, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
 } from './types';
 import { DEG, boundsOfPoints, pointInPolygon, pointToSegmentDist, rotatePoint, type Rect } from './geometry';
 import { uid } from './ids';
@@ -72,6 +72,10 @@ export function makePortal(p: Partial<PortalEl> & Pick<PortalEl, 'x' | 'y'>): Po
     ...common({ height: 10, dropShadow: false, blocksLight: d.blocksLight }), ...p,
   };
 }
+export function makeStairs(p: Partial<StairsEl> & Pick<StairsEl, 'x' | 'y'>): StairsEl {
+  const h = p.h ?? 140;
+  return { id: uid(), type: 'stairs', rotation: 0, w: 140, h, dir: 'up', style: 'stone', steps: Math.max(3, Math.round(h / 20)), ...common({ height: 0, dropShadow: false, blocksLight: false }), ...p };
+}
 export function makeLabel(p: Partial<LabelEl> & Pick<LabelEl, 'x' | 'y'>): LabelEl {
   return {
     id: uid(), type: 'label', text: 'Label', size: 28, color: '#f5f1e6', outline: '#000000', font: 'serif', bold: true,
@@ -105,6 +109,7 @@ export function typeLabel(el: MapElement): string {
     case 'terrain': return 'Terrain Stroke';
     case 'label': return 'Label';
     case 'stamp': return 'Object';
+    case 'stairs': return el.dir === 'down' ? 'Stairs Down' : 'Stairs Up';
     case 'light': return 'Light';
   }
 }
@@ -171,13 +176,13 @@ export function elementBounds(el: MapElement, assets: AssetLookup): Rect {
       const r = el.brushSize / 2;
       return { x: b.x - r, y: b.y - r, w: b.w + el.brushSize, h: b.h + el.brushSize };
     }
-    case 'stamp': return boundsOfPoints(stampCorners(el));
+    case 'stamp': case 'stairs': return boundsOfPoints(stampCorners(el));
     case 'light': return { x: el.x - 12, y: el.y - 12, w: 24, h: 24 };
   }
   void assets;
 }
 
-export function stampCorners(el: StampEl): Pt[] {
+export function stampCorners(el: { x: number; y: number; w: number; h: number; rotation: number }): Pt[] {
   const hw = el.w / 2, hh = el.h / 2, rot = (el.rotation || 0) * DEG;
   return [{ x: -hw, y: -hh }, { x: hw, y: -hh }, { x: hw, y: hh }, { x: -hw, y: hh }].map((p) => {
     const r = rotatePoint(p, rot);
@@ -189,7 +194,7 @@ export function stampCorners(el: StampEl): Pt[] {
 export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolean {
   switch (el.type) {
     case 'light': return Math.hypot(wx - el.x, wy - el.y) <= 22 + tol;
-    case 'stamp': {
+    case 'stamp': case 'stairs': {
       const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });
       return Math.abs(l.x - el.x) <= el.w / 2 + tol && Math.abs(l.y - el.y) <= el.h / 2 + tol;
     }

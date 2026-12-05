@@ -30,7 +30,7 @@ export class Editor {
   tool: ToolId = 'box';
   options: ToolOptions = {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
-    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false,
+    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2,
   };
   view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true, showBelow: true };
   selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch' };

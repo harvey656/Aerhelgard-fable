@@ -1,4 +1,6 @@
-import type { MapElement, ShadowShape } from '../../core/types';
+import type { MapElement, ShadowShape, StairsStyle } from '../../core/types';
+import { levelCount, levelName } from '../../core/levels';
+import { addStairsCounterpart, findLinked, stairsTarget } from '../../core/stairs';
 import { useEditor, useTopics } from '../hooks';
 import { Check, ColorField, NumField, Select, Slider } from '../controls';
 import { findElement, typeLabel } from '../../core/elements';
@@ -104,6 +106,28 @@ export function InspectorPanel() {
               <Check checked={el.gmOnly} onChange={(v) => edit((e) => { if (e.type === 'label') e.gmOnly = v; })} label="GM only (not exported)" />
             </>
           )}
+          {!many && el.type === 'stairs' && (
+            <>
+              <Select label="Direction" value={el.dir} width={150} options={[{ value: 'up', label: 'Up' }, { value: 'down', label: 'Down (below floor)' }]}
+                onChange={(v) => edit((e) => { if (e.type === 'stairs') e.dir = v as 'up' | 'down'; })} />
+              <Select label="Style" value={el.style} width={150} options={[{ value: 'stone', label: 'Stone' }, { value: 'wood', label: 'Wood' }, { value: 'spiral', label: 'Spiral' }]}
+                onChange={(v) => edit((e) => { if (e.type === 'stairs') e.style = v as StairsStyle; })} />
+              <div class="row">
+                <NumField label="W" value={Math.round(el.w)} min={20} onCommit={(v) => edit((e) => { if (e.type === 'stairs') e.w = v; })} width={70} />
+                <NumField label="L" value={Math.round(el.h)} min={20} onCommit={(v) => edit((e) => { if (e.type === 'stairs') { e.h = v; e.steps = Math.max(3, Math.round(v / 20)); } })} width={70} />
+              </div>
+              <div class="row">
+                <NumField label="Steps" value={el.steps} min={2} onCommit={(v) => edit((e) => { if (e.type === 'stairs') e.steps = Math.round(v); })} width={70} />
+                <NumField label="Rot" value={Math.round(el.rotation)} onCommit={(v) => edit((e) => { if (e.type === 'stairs') e.rotation = v; })} width={70} suffix="°" />
+              </div>
+              {levelCount(ed.doc) > 1 && (() => {
+                const linked = findLinked(ed.doc, el), t = stairsTarget(ed.doc, el);
+                if (linked) return <button class="btn-mini" onClick={() => { ed.switchLevel(linked.level); ed.select([linked.el.id]); }}>Go to {levelName(ed.doc, linked.level)}</button>;
+                if (t === null) return null;
+                return <button class="btn-mini" onClick={() => { if (addStairsCounterpart(ed.doc, el)) { ed.commit(); } }}>Add partner on {levelName(ed.doc, t)}</button>;
+              })()}
+            </>
+          )}
           {!many && el.type === 'portal' && (
             <>
               <Select label="Type" value={el.kind} width={150} options={PORTAL_KINDS}
@@ -158,7 +182,7 @@ export function InspectorPanel() {
             </div>
           )}
 
-          {el.type !== 'light' && el.type !== 'portal' && el.type !== 'label' && (
+          {el.type !== 'light' && el.type !== 'portal' && el.type !== 'stairs' && el.type !== 'label' && (
             <div class="group">
               <div class="group-title">Shadows &amp; Occlusion</div>
               <Check checked={el.dropShadow} onChange={(v) => edit((e) => { e.dropShadow = v; })} label="Contact shadow" />

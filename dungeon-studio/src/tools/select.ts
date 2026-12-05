@@ -49,10 +49,10 @@ export function createSelectTool(): Tool {
     if (isResizeKind(k) && m.startRect) {
       const rotated = Math.abs(m.startRect.rot % 90) > 0.01; // no grid snap on rotated frames
       const r = resizeRect(m.startRect, k, rotated ? p.raw : pt, { proportional: p.shift });
-      if (el.type === 'stamp') { el.x = r.cx; el.y = r.cy; el.w = r.w; el.h = r.h; }
+      if (el.type === 'stamp' || el.type === 'stairs') { el.x = r.cx; el.y = r.cy; el.w = r.w; el.h = r.h; }
       else if (el.type === 'portal') { el.x = r.cx; el.y = r.cy; el.w = r.w; }
       else if (el.type === 'box' || el.type === 'wallbox') { el.x = r.cx - r.w / 2; el.y = r.cy - r.h / 2; el.w = r.w; el.h = r.h; }
-    } else if (k === 'rotate' && (el.type === 'stamp' || el.type === 'label')) {
+    } else if (k === 'rotate' && (el.type === 'stamp' || el.type === 'label' || el.type === 'stairs')) {
       let deg = Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG + 90;
       if (p.shift) deg = Math.round(deg / 15) * 15;
       el.rotation = Math.round(normalizeAngle(deg) * 10) / 10;

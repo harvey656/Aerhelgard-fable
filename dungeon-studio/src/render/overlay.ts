@@ -23,7 +23,7 @@ function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
     case 'wallpath': flattenPath(el.points, el.closed, el.smooth).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); if (el.closed) ctx.closePath(); break;
     case 'label': labelCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'portal': portalCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
-    case 'stamp': stampCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
+    case 'stamp': case 'stairs': stampCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'terrain': {
       const r = el.brushSize / 2;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -71,7 +71,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number
     if (layer && !layer.locked) {
       const handles = getHandles(el, ed.view.zoom);
       ctx.save();
-      if (el.type === 'stamp' || el.type === 'label') { // stem to the rotate handle
+      if (el.type === 'stamp' || el.type === 'label' || el.type === 'stairs') { // stem to the rotate handle
         const rot = handles.find((h) => h.kind === 'rotate');
         if (rot) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(rot.x, rot.y); ctx.stroke(); }
       }

@@ -17,7 +17,7 @@ function linesOf(el: MapElement, assets: AssetLookup, out: SnapLines) {
     case 'polygon': case 'wallpath': el.points.forEach(pt); return;
     case 'portal': case 'label': pt(el); return;
     case 'light': pt(el); return;
-    case 'stamp': {
+    case 'stamp': case 'stairs': {
       const b = elementBounds(el, assets);
       out.xs.push(b.x, el.x, b.x + b.w); out.ys.push(b.y, el.y, b.y + b.h); return;
     }

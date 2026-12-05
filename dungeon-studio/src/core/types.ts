@@ -63,6 +63,17 @@ export interface PortalEl extends ElementBase {
   cutsWall: boolean;    // removes the wall under it (visuals, shadows, VTT line of sight)
   color: string;
 }
+export type StairsStyle = 'stone' | 'wood' | 'spiral';
+/** A flight of steps. `w` is across, `h` along the run; travel direction is local -y. Down stairs are drawn sunk below the floor. */
+export interface StairsEl extends ElementBase {
+  type: 'stairs';
+  x: number; y: number; rotation: number;
+  w: number; h: number;
+  dir: 'up' | 'down';
+  style: StairsStyle;
+  steps: number;
+  linkId?: string;      // paired stairs on an adjacent level
+}
 /** Text on the map: room numbers, notes, signs. */
 export interface LabelEl extends ElementBase {
   type: 'label';
@@ -95,7 +106,7 @@ export interface LightEl extends ElementBase {
   size?: number;         // physical size of the source in px; drives shadow softness in ray-traced mode
 }
 
-export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | LabelEl | TerrainEl | StampEl | LightEl;
+export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | StairsEl | LabelEl | TerrainEl | StampEl | LightEl;
 export type ElementType = MapElement['type'];
 
 export interface Layer {
@@ -145,7 +156,7 @@ export interface MapDoc {
   activeLevel?: number;
 }
 
-export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan';
+export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'stairs' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan';
 
 export interface ToolOptions {
   brushTip: BrushTip;
@@ -165,6 +176,9 @@ export interface ToolOptions {
   portalWidth: number;   // in grid squares
   portalOpen: boolean;
   portalFlip: boolean;
+  stairsDir: 'up' | 'down';
+  stairsStyle: StairsStyle;
+  stairsWidth: number;   // grid squares
 }
 
 export interface ViewState {
