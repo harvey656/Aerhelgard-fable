@@ -61,7 +61,7 @@ try {
 
   await page.keyboard.press('Control+e');
   await page.click('button.preset:has-text("Roll20")');
-  await page.click('button:has-text("Download PNG")');
+  await page.click('button.primary:has-text("Export")');
   await page.waitForFunction(() => !document.querySelector('[role=dialog]'), null, { timeout: 15000 });
   ok(existsSync(pngPath) && readFileSync(pngPath).subarray(1, 4).toString() === 'PNG', 'PNG exported via native save dialog');
 

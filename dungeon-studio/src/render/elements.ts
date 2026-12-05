@@ -195,6 +195,30 @@ export function drawWallMask(ctx: CanvasRenderingContext2D, doc: MapDoc, assets:
   solidStroke = null;
 }
 
+/** Every label regardless of layer or lighting order (used by the labels-only export pass). */
+export function drawAllLabels(ctx: CanvasRenderingContext2D, doc: MapDoc): void {
+  for (let l = doc.layers.length - 1; l >= 0; l--) {
+    const layer = doc.layers[l];
+    if (!layer.visible) continue;
+    ctx.save();
+    ctx.globalAlpha *= layer.opacity / 100;
+    for (const el of layer.elements) if (el.type === 'label') drawLabel(ctx, el, labelMode);
+    ctx.restore();
+  }
+}
+
+/** Every particle effect regardless of glow setting (effects-only export pass). */
+export function drawAllFx(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
+  for (let l = doc.layers.length - 1; l >= 0; l--) {
+    const layer = doc.layers[l];
+    if (!layer.visible) continue;
+    ctx.save();
+    ctx.globalAlpha *= layer.opacity / 100;
+    for (const el of layer.elements) if (el.type === 'emitter' && !el.hidden) { ctx.save(); ctx.globalAlpha *= (el.opacity ?? 100) / 100; drawEmitter(ctx, el, assets); ctx.restore(); }
+    ctx.restore();
+  }
+}
+
 /** Glowing effects (fire, embers, magic) drawn after lighting so they stay bright in the dark. */
 export function drawTopFx(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
   for (let l = doc.layers.length - 1; l >= 0; l--) {

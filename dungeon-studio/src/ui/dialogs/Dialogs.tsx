@@ -5,13 +5,9 @@ import { Check, ColorField, Modal, NumField, Select } from '../controls';
 import { uiStore } from '../ui-store';
 import { SHORTCUT_TABLE } from '../shortcuts';
 import { collectDropped, type ImportEntry } from '../../assets/importing';
-import { importEntries, exportPack } from '../importer';
+import { importEntries, exportPack, exportDungeondraft } from '../importer';
 import { PACK_KINDS } from '../../core/packs';
 import { MAX_SQUARES, MIN_SQUARES } from '../../core/doc';
-import { canvasToBlob, exportProblem, exportSize, renderToCanvas, safeName } from '../../io/export';
-import { levelCount, levelDoc, levelName } from '../../core/levels';
-import { buildUvtt } from '../../io/uvtt';
-import { saveBinaryFile } from '../../io/platform';
 
 // ------------------------------------------------------------------ New map
 export function NewMapDialog() {
@@ -73,7 +69,7 @@ export function ImportDialog() {
     { value: 'fx', label: 'Particle sprite (smoke, fire, dust…)' }, { value: 'portals', label: 'Door / window art' }, { value: 'stairs', label: 'Stairs art' },
   ];
   return (
-    <Modal title="Import Custom Art" width={560} onClose={() => uiStore.close()} footer={<><button class="btn" onClick={() => void exportPack(ed)}>Export asset pack…</button><button class="btn" onClick={() => uiStore.close()}>Close</button></>}>
+    <Modal title="Import Custom Art" width={560} onClose={() => uiStore.close()} footer={<><button class="btn" onClick={() => void exportPack(ed)}>Export asset pack…</button><button class="btn" onClick={() => void exportDungeondraft(ed)}>Dungeondraft pack…</button><button class="btn" onClick={() => uiStore.close()}>Close</button></>}>
       <div class="form-grid">
         <p class="dim">Import images or a whole folder. Folders become a collapsible tree in the library; folders named “Floors”, “Walls”, “Objects”, “Lights”, “FX”, “Doors” or “Stairs” are sorted automatically. Imported art is saved inside your project file.</p>
         <Select label="Default category" value={s.category} options={cats} onChange={(v) => uiStore.patchImport({ category: v })} />
@@ -103,88 +99,6 @@ export function ImportDialog() {
         </div>
         <input ref={files} type="file" accept="image/*,.zip,.json" multiple hidden onChange={fromInput(false)} />
         <input ref={dir} type="file" hidden onChange={fromInput(true)} {...({ webkitdirectory: '', directory: '' } as object)} />
-      </div>
-    </Modal>
-  );
-}
-
-// ------------------------------------------------------------------ Export
-const PRESETS = [
-  { id: 'roll20', label: 'Roll20', ppi: 70, note: '70 px / square · PNG for the map layer' },
-  { id: 'fg', label: 'Fantasy Grounds Unity', ppi: 100, note: '100 px / square · PNG + line-of-sight data' },
-  { id: 'tts', label: 'Tabletop Simulator', ppi: 100, note: '100 px / square · custom board texture' },
-  { id: 'uvtt', label: 'Universal VTT', ppi: 140, note: '140 px / square · .dd2vtt with walls, doors & lights' },
-  { id: 'custom', label: 'Custom', ppi: 0, note: 'Choose your own resolution' },
-];
-
-export function ExportDialog() {
-  const ed = useEditor();
-  const [preset, setPreset] = useState('roll20');
-  const [ppi, setPpi] = useState(70);
-  const [grid, setGrid] = useState(false);
-  const [lighting, setLighting] = useState(true);
-  const [labels, setLabels] = useState(true);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [lvl, setLvl] = useState(ed.levelIndex);
-  const d = levelDoc(ed.doc, lvl < 0 ? ed.levelIndex : lvl);
-  const { w, h } = exportSize(d, ppi);
-  const problem = exportProblem(d, ppi);
-
-  const pick = (id: string) => { setPreset(id); const p = PRESETS.find((x) => x.id === id)!; if (p.ppi) setPpi(p.ppi); };
-  const nextFrame = () => new Promise((r) => setTimeout(r, 30)); // let the "busy" state paint before heavy work
-
-  const go = async (kind: 'png' | 'uvtt') => {
-    setError(null); setBusy(kind); await nextFrame();
-    try {
-      const multi = levelCount(ed.doc) > 1;
-      const targets = lvl < 0 ? Array.from({ length: levelCount(ed.doc) }, (_, i) => i) : [lvl];
-      let done = 0;
-      for (const i of targets) {
-        const ld = levelDoc(ed.doc, i);
-        const canvas = renderToCanvas(ld, ed.assets, { ppi, grid, lighting, labels });
-        const suffix = multi ? `_${safeName(levelName(ed.doc, i))}` : '';
-        let saved: boolean;
-        if (kind === 'png') {
-          saved = await saveBinaryFile(await canvasToBlob(canvas), `${safeName(ld.title)}${suffix}_${w}x${h}.png`, 'PNG image', 'png');
-        } else {
-          const b64 = canvas.toDataURL('image/png').split(',')[1];
-          const json = JSON.stringify(buildUvtt(ld, ed.assets, ppi, b64, lighting));
-          saved = await saveBinaryFile(new Blob([json], { type: 'application/json' }), `${safeName(ld.title)}${suffix}.dd2vtt`, 'Universal VTT', 'dd2vtt');
-        }
-        if (!saved) break;
-        done++;
-      }
-      if (done === targets.length) { ed.toast(done > 1 ? `Exported ${done} levels` : kind === 'png' ? `Exported ${w}×${h} PNG` : 'Exported Universal VTT file'); uiStore.close(); }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally { setBusy(null); }
-  };
-
-  return (
-    <Modal title="Export to Virtual Tabletop" width={600} onClose={() => uiStore.close()} footer={
-      <>
-        <button class="btn" onClick={() => uiStore.close()}>Cancel</button>
-        <button class="btn" disabled={!!problem || !!busy} onClick={() => void go('uvtt')}>{busy === 'uvtt' ? 'Rendering…' : 'Download .dd2vtt'}</button>
-        <button class="btn primary" disabled={!!problem || !!busy} onClick={() => void go('png')}>{busy === 'png' ? 'Rendering…' : 'Download PNG'}</button>
-      </>
-    }>
-      <div class="form-grid">
-        <div class="presets">
-          {PRESETS.map((p) => (
-            <button key={p.id} class={`preset ${preset === p.id ? 'active' : ''}`} onClick={() => pick(p.id)}>
-              <b>{p.label}</b><span class="dim">{p.note}</span>
-            </button>
-          ))}
-        </div>
-        {levelCount(ed.doc) > 1 && <Select label="Level" value={String(lvl)} options={[...Array.from({ length: levelCount(ed.doc) }, (_, i) => ({ value: String(i), label: levelName(ed.doc, i) })), { value: '-1', label: 'All levels (one file each)' }]} onChange={(v) => setLvl(Number(v))} width={200} />}
-        <NumField label="Pixels per square" value={ppi} min={10} max={400} onLive={(v) => { setPpi(v); setPreset('custom'); }} onCommit={(v) => { setPpi(v); setPreset('custom'); }} />
-        <Check checked={grid} onChange={setGrid} label="Bake grid lines into the image" />
-        <Check checked={lighting} onChange={setLighting} label="Bake dynamic lighting & shadows into the image" />
-        <Check checked={labels} onChange={setLabels} label="Include labels (GM-only labels are always left out)" />
-        <div class={`summary ${problem ? 'bad' : ''}`}>{problem ?? `Output: ${w} × ${h} px (${d.cols} × ${d.rows} squares @ ${ppi} px)`}</div>
-        {error && <div class="summary bad">{error}</div>}
-        <div class="dim">The .dd2vtt file embeds the image plus wall line-of-sight, doors (portals) and lights in grid units, ready for Foundry VTT, Arkenforge, Fantasy Grounds and other Universal VTT importers.</div>
       </div>
     </Modal>
   );

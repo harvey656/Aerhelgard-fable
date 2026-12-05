@@ -4,7 +4,7 @@ import { useEditor, useTopics } from './hooks';
 import { deleteLevel, loadSample, newProject, openProject, saveProject } from './actions';
 import { levelCount } from '../core/levels';
 import { uiStore } from './ui-store';
-import { exportPack } from './importer';
+import { exportDungeondraft, exportPack } from './importer';
 import { LayersIcon } from './icons';
 
 interface Item { label: string; shortcut?: string; run?: () => void; enabled?: boolean; checked?: boolean; sep?: boolean }
@@ -23,7 +23,8 @@ function buildMenus(ed: Editor): Menu[] {
       { sep: true, label: '' },
       { label: 'Import Art / Tiles…', shortcut: 'Ctrl+I', run: () => uiStore.open('import') },
       { label: 'Export Asset Pack…', run: () => void exportPack(ed) },
-      { label: 'Export PNG / VTT…', shortcut: 'Ctrl+E', run: () => uiStore.open('export') },
+      { label: 'Export Dungeondraft Pack…', run: () => void exportDungeondraft(ed) },
+      { label: 'Export Map…', shortcut: 'Ctrl+E', run: () => uiStore.open('export') },
       { sep: true, label: '' },
       { label: 'Map Settings…', run: () => uiStore.open('settings') },
     ] },

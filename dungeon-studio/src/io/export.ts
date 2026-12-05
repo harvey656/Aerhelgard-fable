@@ -1,11 +1,14 @@
 import type { MapDoc } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
-import { renderScene } from '../render/scene';
+import { renderScene, type ScenePass } from '../render/scene';
 
 export const MAX_SIDE = 16384;
 export const MAX_AREA = 200_000_000;
 
-export interface ExportOptions { ppi: number; grid: boolean; lighting: boolean; labels?: boolean }
+export interface ExportOptions {
+  ppi: number; grid: boolean; lighting: boolean; labels?: boolean;
+  pass?: ScenePass; cycle?: number; flicker?: number; live?: boolean;
+}
 
 export function exportSize(doc: MapDoc, ppi: number) {
   return { w: Math.round(doc.cols * ppi), h: Math.round(doc.rows * ppi) };
@@ -28,7 +31,7 @@ export function renderToCanvas(doc: MapDoc, assets: AssetLibrary, o: ExportOptio
   const ctx = canvas.getContext('2d')!;
   const k = o.ppi / doc.gridSize;
   ctx.setTransform(k, 0, 0, k, 0, 0);
-  renderScene(ctx, doc, assets, { showGrid: o.grid, showLighting: o.lighting, backdrop: false, labels: o.labels === false ? 'none' : 'public' });
+  renderScene(ctx, doc, assets, { showGrid: o.grid, showLighting: o.lighting, backdrop: false, live: o.live ?? false, labels: o.labels === false ? 'none' : 'public', pass: o.pass, cycle: o.cycle, flicker: o.flicker });
   return canvas;
 }
 

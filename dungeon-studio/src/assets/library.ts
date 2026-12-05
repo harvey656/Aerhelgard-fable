@@ -232,6 +232,37 @@ export class AssetLibrary implements AssetLookup {
     return { blob: await writeZip(files), count: assets.length };
   }
 
+  /**
+   * Your imported art laid out as a Dungeondraft pack folder (pack.json + textures/…), objects and doors
+   * rescaled to its 256 px/square. Dungeondraft's own pack exporter turns the folder into a .dungeondraft_pack.
+   */
+  async exportDungeondraftPack(name: string, gridSize: number): Promise<{ blob: Blob; count: number }> {
+    const files: { path: string; data: Uint8Array }[] = [];
+    const used = new Set<string>();
+    const safe = (t: string) => t.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'asset';
+    const root = safe(name);
+    for (const a of this.custom()) {
+      const top = a.category === 'walls' ? 'walls' : a.category === 'tiles' ? 'paths' : a.category === 'portals' ? 'portals' : a.category === 'lights' ? 'lights' : 'objects';
+      const iw = (a.image as HTMLImageElement).naturalWidth || a.image.width, ih = (a.image as HTMLImageElement).naturalHeight || a.image.height;
+      const k = (top === 'objects' || top === 'portals') && a.w ? ((a.w / gridSize) * 256) / iw : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
+      const g = c.getContext('2d')!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(a.image, 0, 0, c.width, c.height);
+      const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+      if (!blob) continue;
+      const dir = [root, 'textures', top, ...a.folder.split('/').map(safe)].join('/');
+      let path = `${dir}/${safe(a.name)}.png`;
+      for (let n = 2; used.has(path.toLowerCase()); n++) path = `${dir}/${safe(a.name)} ${n}.png`;
+      used.add(path.toLowerCase());
+      files.push({ path, data: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    const id = Math.random().toString(16).slice(2, 10);
+    files.push({ path: `${root}/pack.json`, data: new TextEncoder().encode(JSON.stringify({ name, id, version: '1.0', author: '' }, null, 1)) });
+    return { blob: await writeZip(files), count: files.length - 1 };
+  }
+
   // ---- persistence (assets travel inside the project file)
   serializeCustom(): SerializedAsset[] {
     return this.custom().filter((a) => a.src).map((a) => ({

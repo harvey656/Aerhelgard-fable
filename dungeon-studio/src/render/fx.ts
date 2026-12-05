@@ -29,6 +29,10 @@ function tinted(img: CanvasImageSource & { width: number; height: number }, colo
   return c;
 }
 
+let cycle: number | undefined;
+/** Animated exports set the loop position before each frame; undefined = the still image. */
+export function setFxCycle(c: number | undefined): void { cycle = c; }
+
 /** Paints a frozen particle plume. Falls back to a soft dot if the sprite asset is missing. */
 export function drawEmitter(ctx: CanvasRenderingContext2D, el: EmitterEl, assets: AssetLibrary): void {
   const sprite = assets.get(el.assetId)?.image ?? assets.get('fx_smoke')?.image;
@@ -40,7 +44,7 @@ export function drawEmitter(ctx: CanvasRenderingContext2D, el: EmitterEl, assets
   ctx.save();
   ctx.globalCompositeOperation = el.blend === 'screen' ? 'screen' : 'source-over';
   const base = ctx.globalAlpha;
-  for (const p of emitterParticles(el)) {
+  for (const p of emitterParticles(el, cycle)) {
     if (p.alpha <= 0.003) continue;
     ctx.globalAlpha = base * Math.min(1, p.alpha);
     const img = el.tint ? stage[Math.min(STAGES - 1, Math.round(p.t * (STAGES - 1)))] : sprite;

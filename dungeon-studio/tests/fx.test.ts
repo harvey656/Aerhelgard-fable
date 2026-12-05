@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emitterParticles, fxParamsOf, FX_PRESETS } from '../src/core/fx';
 import { makeEmitter, hitTest, collectScene, elementBounds } from '../src/core/elements';
+import { flicker } from '../src/core/anim';
 import { createDoc, normalizeDoc } from '../src/core/doc';
 import type { EmitterEl } from '../src/core/types';
 
@@ -48,5 +49,25 @@ describe('effects', () => {
     const p = fxParamsOf(el) as unknown as Record<string, unknown>;
     expect(p.count).toBe(12);
     expect('seed' in p || 'x' in p || 'id' in p).toBe(false);
+  });
+
+  it('animation loops exactly: cycle 1 equals cycle 0 for every effect and flicker', () => {
+    for (const pr of FX_PRESETS) {
+      const el = makeEmitter({ x: 10, y: 20, assetId: pr.id, ...pr.params, seed: 99 });
+      const a = emitterParticles(el, 0), b = emitterParticles(el, 1);
+      expect(b).toHaveLength(a.length);
+      a.forEach((p, i) => { for (const k of ['x', 'y', 'size', 'alpha', 'rot'] as const) expect(b[i][k]).toBeCloseTo(p[k], 6); });
+    }
+    for (const ph of [0, 0.2, 0.77]) expect(flicker(1, ph, 0.3)).toBeCloseTo(flicker(0, ph, 0.3), 9);
+  });
+
+  it('animated particles are invisible where they wrap around', () => {
+    const el = makeEmitter({ x: 0, y: 0, assetId: 'x', ...FX_PRESETS[3].params, seed: 4 });
+    for (let k = 0; k < 40; k++) for (const p of emitterParticles(el, k / 40)) if (p.t > 0.995 || p.t < 0.0007) expect(p.alpha).toBeLessThan(0.05);
+  });
+
+  it('frames differ over the loop (it actually moves)', () => {
+    const el = makeEmitter({ x: 0, y: 0, assetId: 'x', ...fire, seed: 4 });
+    expect(emitterParticles(el, 0)).not.toEqual(emitterParticles(el, 0.5));
   });
 });

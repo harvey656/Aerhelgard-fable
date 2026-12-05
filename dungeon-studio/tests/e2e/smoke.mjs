@@ -360,11 +360,35 @@ try {
   await page.waitForFunction(() => editor.assets.custom().length === 2 && editor.doc.title === 'E2E Test Map');
   ok(true, 'imported art restored from the project file');
 
+
+  // Minimal readers used to check exported archives and GIFs without extra dependencies.
+  const zlib = require('node:zlib');
+  const zipEntries = (buf) => {
+    let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+    const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); const out = {};
+    for (let i = 0; i < n; i++) {
+      const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42);
+      const name = buf.subarray(p + 46, p + 46 + nl).toString(); p += 46 + nl + xl + cl;
+      const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28); const raw = buf.subarray(ds, ds + csize);
+      out[name] = method === 8 ? zlib.inflateRawSync(raw) : raw;
+    }
+    return out;
+  };
+  const gifInfo = (b) => {
+    let p = 13 + (b[10] & 0x80 ? 3 * (1 << ((b[10] & 7) + 1)) : 0); const info = { frames: 0, delays: [], loops: 0, ok: b.subarray(0, 6).toString() === 'GIF89a' };
+    const skip = () => { while (b[p]) p += b[p] + 1; p++; };
+    while (p < b.length && b[p] !== 0x3b) {
+      if (b[p] === 0x21) { const l = b[p + 1]; if (l === 0xf9) info.delays.push(b.readUInt16LE(p + 4)); if (l === 0xff && b.subarray(p + 3, p + 14).toString() === 'NETSCAPE2.0') info.loops++; p += 2; skip(); }
+      else if (b[p] === 0x2c) { p += 10; p++; skip(); info.frames++; }
+      else { info.ok = false; break; }
+    }
+    return info;
+  };
   console.log('Export');
   await page.keyboard.press('Control+e');
-  await page.waitForSelector('text=Export to Virtual Tabletop');
+  await page.waitForSelector('text=Export Map');
   await page.click('button.preset:has-text("Roll20")');
-  const [dl3] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download PNG")')]);
+  const [dl3] = await Promise.all([page.waitForEvent('download'), page.click('button.primary:has-text("Export")')]);
   const pngPath = path.join(OUT, dl3.suggestedFilename());
   await dl3.saveAs(pngPath);
   const png = readFileSync(pngPath);
@@ -372,7 +396,7 @@ try {
   ok(png.readUInt32BE(16) === 24 * 70 && png.readUInt32BE(20) === 16 * 70, `PNG is ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} (expected 1680x1120)`);
   await page.keyboard.press('Control+e');
   await page.click('button.preset:has-text("Universal VTT")');
-  const [dl4] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download .dd2vtt")')]);
+  const [dl4] = await Promise.all([page.waitForEvent('download'), page.click('button.primary:has-text("Export")')]);
   const uvPath = path.join(OUT, dl4.suggestedFilename());
   await dl4.saveAs(uvPath);
   const uv = JSON.parse(readFileSync(uvPath, 'utf8'));
@@ -381,10 +405,43 @@ try {
   await ev(() => { editor.doc.cols = 60; editor.doc.rows = 60; editor.touch(); });
   await page.keyboard.press('Control+e');
   await page.fill('[role=dialog] input[type=number]', '400');
-  ok(await page.isDisabled('button:has-text("Download PNG")'), 'oversized exports (24000px) are blocked');
+  ok(await page.isDisabled('button.primary:has-text("Export")'), 'oversized exports (24000px) are blocked');
   ok((await page.textContent('.summary')).includes('too large'), 'and the dialog explains why');
   await page.keyboard.press('Escape');
   await ev(() => { editor.doc.cols = 24; editor.doc.rows = 16; editor.touch(); });
+
+
+  console.log('Export formats');
+  {
+    const run = async (preset, setup) => {
+      await page.keyboard.press('Control+e');
+      await page.waitForSelector('text=Export Map');
+      await page.click(`button.preset:has-text("${preset}")`);
+      if (setup) await setup();
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('button.primary:has-text("Export")')]);
+      const f = path.join(OUT, d.suggestedFilename()); await d.saveAs(f);
+      return { file: f, name: d.suggestedFilename(), buf: readFileSync(f) };
+    };
+    const g = await run('Looping GIF', async () => { await page.fill('[role=dialog] input[type=number]', '20'); });
+    const gi = gifInfo(g.buf);
+    ok(gi.ok && gi.loops === 1 && gi.frames === 30 && gi.delays.length === 30 && gi.delays.every((d) => d === 10), `GIF loops forever with ${gi.frames} equal-length frames`);
+    const pdf = await run('Print at table size');
+    ok(pdf.buf.subarray(0, 8).toString().startsWith('%PDF-1.4') && pdf.buf.includes(Buffer.from('/Count 8')), 'print PDF tiles the map across 8 pages');
+    const fd = await run('Foundry VTT scene');
+    const fz = zipEntries(fd.buf);
+    const sceneName = Object.keys(fz).find((n) => n.endsWith('_foundry_scene.json'));
+    const scene = sceneName && JSON.parse(fz[sceneName].toString());
+    ok(scene && scene.grid.size === 100 && scene.width === 2400 && scene.walls.length > 4 && scene.walls.some((w) => w.door === 1) && Object.keys(fz).some((n) => n.endsWith('.webp')),
+      `Foundry scene has ${scene?.walls.length} walls, doors, lights and a WebP`);
+    const layers = await run('Roll20', async () => {
+      await page.click('label:has-text("Light map") input');
+      await page.click('label:has-text("Labels only") input');
+    });
+    const lz = zipEntries(layers.buf);
+    ok(Object.keys(lz).length === 3 && Object.keys(lz).some((n) => n.includes('_lightmap_')) && Object.keys(lz).some((n) => n.includes('_labels_')), `layer passes export as ${Object.keys(lz).length} files in one ZIP`);
+    const small = await run('Owlbear Rodeo');
+    ok(small.buf.subarray(8, 12).toString() === 'WEBP', 'Owlbear preset exports WebP');
+  }
 
   console.log('Stairs');
   {

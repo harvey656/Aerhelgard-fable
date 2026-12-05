@@ -77,3 +77,12 @@ export async function exportPack(ed: Editor): Promise<void> {
   const ok = await saveBinaryFile(blob, `${name.replace(/[^\w.-]+/g, '_')}_assets.zip`, 'Asset pack', 'zip');
   if (ok) ed.toast(`Exported ${count} asset${count === 1 ? '' : 's'}`);
 }
+
+/** Saves imported art as a Dungeondraft-style pack folder (zip) to feed Dungeondraft's pack exporter. */
+export async function exportDungeondraft(ed: Editor): Promise<void> {
+  if (!ed.assets.custom().length) { ed.toast('Import some art first; there is nothing to pack.'); return; }
+  const name = ed.doc.title || 'Asset Pack';
+  const { blob, count } = await ed.assets.exportDungeondraftPack(name, ed.doc.gridSize);
+  const ok = await saveBinaryFile(blob, `${name.replace(/[^\w.-]+/g, '_')}_dungeondraft.zip`, 'Dungeondraft pack folder', 'zip');
+  if (ok) ed.toast(`Exported ${count} asset${count === 1 ? '' : 's'} as a Dungeondraft pack folder`);
+}

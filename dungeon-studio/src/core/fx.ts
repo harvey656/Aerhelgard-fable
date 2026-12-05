@@ -29,20 +29,29 @@ export interface Particle { x: number; y: number; size: number; rot: number; alp
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Deterministic snapshot of the plume: same seed, same picture, on screen and in exports. */
-export function emitterParticles(el: EmitterEl): Particle[] {
+export function emitterParticles(el: EmitterEl, cycle?: number): Particle[] {
   const rnd = mulberry32(el.seed | 0);
   const a = (el.angle * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
   const out: Particle[] = [];
   const n = Math.max(0, Math.min(2000, Math.round(el.count)));
   for (let i = 0; i < n; i++) {
-    const t = el.length > 0 ? Math.pow(rnd(), 1.35) : rnd();
+    const u0 = rnd();
+    // Animated frames advance every particle's age by `cycle` (0..1) of its life, wrapping; the age mapping
+    // is periodic, so cycle 1 is exactly cycle 0 and a loop of whole cycles has no seam.
+    const u = cycle === undefined ? u0 : (u0 + cycle) % 1;
+    const t = el.length > 0 ? Math.pow(u, 1.35) : u;
     const ang = rnd() * Math.PI * 2, rr = el.radius * Math.sqrt(rnd()) * (1 - 0.55 * (el.length > 0 ? t : 0));
     const lat = (rnd() - 0.5) * 2 * el.turbulence * (el.radius + el.length * t * 0.32);
     const along = el.length * Math.pow(t, 0.85);
-    const x = el.x + Math.cos(ang) * rr + dx * along - dy * lat;
-    const y = el.y + Math.sin(ang) * rr + dy * along + dx * lat;
+    let x = el.x + Math.cos(ang) * rr + dx * along - dy * lat;
+    let y = el.y + Math.sin(ang) * rr + dy * along + dx * lat;
+    if (cycle !== undefined && el.length <= 0) { // stationary clouds and motes drift in small closed loops
+      const w = Math.min(el.radius * 0.18, el.size0 * 0.6) + 2, th = (u0 + cycle) * Math.PI * 2;
+      x += Math.cos(th) * w; y += Math.sin(th) * w;
+    }
     const size = lerp(el.size0, el.size1, t) * (0.7 + 0.6 * rnd());
-    const alpha = el.alpha * Math.pow(1 - t, el.fade) * (0.6 + 0.4 * rnd());
+    const env = cycle === undefined ? 1 : Math.min(1, u / 0.1, (1 - u) / 0.1); // fade in and out so wrap-around is invisible
+    const alpha = el.alpha * Math.pow(1 - t, el.fade) * (0.6 + 0.4 * rnd()) * env;
     const rot = el.orient ? a + Math.PI / 2 + (rnd() - 0.5) * 0.9 : rnd() * Math.PI * 2;
     out.push({ x, y, size, rot, alpha, t });
   }
