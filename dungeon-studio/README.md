@@ -1,0 +1,41 @@
+# Dungeon Studio Pro
+
+A battlemap designer in the spirit of Dungeon Painter Studio: paint terrain, lay out rooms, walls and
+props, light the scene with height-aware shadows, then export to PNG or Universal VTT.
+Runs as a desktop app (Electron) or in any modern browser.
+
+## Run
+
+```bash
+npm install
+npm run dev          # web dev server
+npm run build        # production web build -> dist/
+npm run app          # build, then launch in Electron
+npm run dist         # package installers with electron-builder -> release/
+npm run typecheck && npm test
+npm run test:e2e     # browser smoke test (Playwright)
+```
+
+## Features
+
+- Layers and groups: visibility, lock, opacity, blend modes, drag-to-reorder.
+- Tools: select/transform, rooms, polygons, walls, terrain brush, stamps, lights, eraser, pan.
+- Selection: move, 8-handle resize, rotate, polygon vertex editing, wall endpoints, marquee, multi-select, nudge.
+- Lighting: dynamic point lights with wall and object shadows, sun, ambient colour. Shadow bitmaps are cached while panning and zooming.
+- Assets: procedural built-in textures, stamps and light presets; import images (drag and drop, auto-categorised, alpha contour tracing for shadows).
+- Undo/redo, copy/paste, duplicate, snap-to-grid (hold Ctrl/Cmd to bypass).
+- Projects: `.dps` JSON (v2, assets embedded). Original-app files still load. Autosave with crash recovery.
+- Export: PNG at any scale (size-guarded), Universal VTT (`.dd2vtt`) with walls, portals, lights and image.
+
+## Architecture
+
+- `src/core`: framework-free document model and `Editor` (pub/sub, history, selection, camera).
+- `src/render`: Canvas 2D renderer (scene, terrain, lighting, overlay). Painted on demand, HiDPI aware.
+- `src/tools`: pointer tools. `src/io`: project, export, UVTT, platform and autosave.
+- `src/ui`: Preact components. `electron/`: sandboxed main process and preload.
+
+## Improvements over the original single-file app
+
+On-demand rendering instead of a permanent animation loop, a proper undo system with memory caps,
+validated file loading, HiDPI, touch support, resize/rotate handles, cached lighting and terrain,
+export size limits, safe file I/O in Electron, and automated tests.

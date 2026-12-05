@@ -1,0 +1,79 @@
+import type { Editor } from '../core/editor';
+import type { MapElement } from '../core/types';
+import { stampCorners } from '../core/elements';
+import { getHandles } from '../tools/handles';
+
+const ACCENT = '#3b99fc';
+
+function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
+  ctx.beginPath();
+  switch (el.type) {
+    case 'box': ctx.rect(el.x, el.y, el.w, el.h); break;
+    case 'wallbox': {
+      const t = el.thickness / 2;
+      ctx.rect(el.x - t, el.y - t, el.w + el.thickness, el.h + el.thickness);
+      ctx.rect(el.x + t, el.y + t, el.w - el.thickness, el.h - el.thickness);
+      break;
+    }
+    case 'wall': ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); break;
+    case 'polygon': el.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
+    case 'stamp': stampCorners(el).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
+    case 'terrain': {
+      const r = el.brushSize / 2;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of el.points) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+      ctx.rect(x0 - r, y0 - r, x1 - x0 + 2 * r, y1 - y0 + 2 * r);
+      break;
+    }
+    case 'light': ctx.arc(el.x, el.y, el.radius, 0, Math.PI * 2); break;
+  }
+  ctx.lineWidth = 1.5 / s;
+  ctx.setLineDash([5 / s, 3 / s]);
+  ctx.stroke();
+}
+
+/** Editor chrome drawn on top of the map: light markers, selection outlines, transform handles. */
+export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number): void {
+  // Light bulbs are always visible so lights can be found and grabbed.
+  for (const layer of ed.doc.layers) {
+    if (!layer.visible) continue;
+    for (const el of layer.elements) {
+      if (el.type !== 'light' || el.hidden) continue;
+      ctx.save();
+      ctx.fillStyle = el.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / s;
+      ctx.beginPath(); ctx.arc(el.x, el.y, 8 / s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  const selected = ed.selectedElements();
+  ctx.save();
+  ctx.strokeStyle = ACCENT;
+  for (const el of selected) outline(ctx, el, s);
+  ctx.restore();
+
+  if (ed.tool === 'select' && selected.length === 1) {
+    const el = selected[0];
+    const layer = ed.doc.layers.find((l) => l.elements.includes(el));
+    if (layer && !layer.locked) {
+      const handles = getHandles(el, ed.view.zoom);
+      ctx.save();
+      if (el.type === 'stamp') { // stem to the rotate handle
+        const rot = handles.find((h) => h.kind === 'rotate');
+        if (rot) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(rot.x, rot.y); ctx.stroke(); }
+      }
+      if (el.type === 'light') { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(el.x + el.radius, el.y); ctx.stroke(); }
+      for (const h of handles) {
+        const r = (h.kind === 'rotate' || h.kind === 'radius' ? 5.5 : 4.5) / s;
+        ctx.fillStyle = h.kind === 'rotate' || h.kind === 'radius' ? '#facc15' : '#ffffff';
+        ctx.strokeStyle = '#0b3b52'; ctx.lineWidth = 1.25 / s;
+        ctx.beginPath();
+        if (h.kind === 'rotate' || h.kind === 'radius' || h.kind === 'vertex' || h.kind === 'p1' || h.kind === 'p2') ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+        else ctx.rect(h.x - r, h.y - r, r * 2, r * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  ed.tools[ed.tool]?.overlay?.(ed, ctx, s);
+}

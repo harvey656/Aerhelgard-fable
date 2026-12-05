@@ -1,0 +1,112 @@
+import type { BrushTip } from '../core/types';
+import { useEditor, useTopics } from './hooks';
+import { Check, ColorField, IconButton, Select, Slider } from './controls';
+import { Magnet, Redo2, Undo2, Grid3x3, Lightbulb, ChevronsUp, ChevronsDown } from './icons';
+
+const TIPS: { value: BrushTip; label: string }[] = [
+  { value: 'soft', label: 'Soft Airbrush' }, { value: 'hard', label: 'Hard Round' }, { value: 'splatter', label: 'Organic Splatter' },
+  { value: 'stipple', label: 'Rough Stipple' }, { value: 'chalk', label: 'Square Chalk' },
+];
+
+const HINTS: Record<string, string> = {
+  select: 'Click to select · Shift-click for multiple · drag empty space to box-select · drag handles to resize/rotate · double-click a polygon edge to add a corner',
+  box: 'Drag to paint a room floor (Shift = square)',
+  polygon: 'Click corners · double-click, Enter, or click the first corner to finish · Backspace removes the last corner',
+  terrain: 'Paint with the active tile texture — pick a Floor in the library',
+  wall: 'Drag to draw a wall (Shift = 45° angles)',
+  wallbox: 'Drag to draw a walled enclosure',
+  stamp: 'Click to place the selected object · [ and ] rotate',
+  light: 'Click to place a light · select it to drag its radius handle',
+  eraser: 'Click or drag over elements to delete them',
+  pan: 'Drag to pan the view',
+};
+
+export function OptionsBar() {
+  const ed = useEditor();
+  useTopics(ed, 'tool', 'view', 'history', 'selection');
+  const o = ed.options, t = ed.tool;
+  const set = ed.setOption.bind(ed);
+
+  const wallish = t === 'box' || t === 'polygon';
+  return (
+    <div class="optionsbar" role="toolbar" aria-label="Tool options">
+      <div class="opt-group">
+        <IconButton title="Undo (Ctrl+Z)" onClick={() => ed.undo()} disabled={!ed.history.canUndo}><Undo2 size={15} /></IconButton>
+        <IconButton title="Redo (Ctrl+Shift+Z)" onClick={() => ed.redo()} disabled={!ed.history.canRedo}><Redo2 size={15} /></IconButton>
+      </div>
+      <div class="opt-sep" />
+
+      {t === 'terrain' && (
+        <div class="opt-group">
+          <Select label="Tip" value={o.brushTip} options={TIPS} onChange={(v) => set('brushTip', v)} width={130} />
+          <Slider label="Size" value={o.brushSize} min={20} max={500} step={5} format={(v) => `${v}px`} onCommit={(v) => set('brushSize', v)} onLive={(v) => set('brushSize', v)} width={190} />
+          <Slider label="Softness" value={Math.round(o.brushSoftness * 100)} min={0} max={100} format={(v) => `${v}%`} onCommit={(v) => set('brushSoftness', v / 100)} onLive={(v) => set('brushSoftness', v / 100)} width={170} />
+        </div>
+      )}
+      {wallish && (
+        <div class="opt-group">
+          <Check checked={o.autoWall} onChange={(v) => set('autoWall', v)} label="Auto-wall floor" title="Add a wall around the floor you draw" />
+          {o.autoWall && <Slider label="Wall" value={o.wallThickness} min={4} max={40} format={(v) => `${v}px`} onCommit={(v) => set('wallThickness', v)} onLive={(v) => set('wallThickness', v)} width={150} />}
+        </div>
+      )}
+      {(t === 'wall' || t === 'wallbox') && (
+        <div class="opt-group">
+          <Slider label="Thickness" value={o.wallThickness} min={4} max={40} format={(v) => `${v}px`} onCommit={(v) => set('wallThickness', v)} onLive={(v) => set('wallThickness', v)} width={170} />
+        </div>
+      )}
+      {(wallish && o.autoWall || t === 'wall' || t === 'wallbox' || t === 'stamp' || t === 'light') && (
+        <div class="opt-group">
+          <Slider label="Z-Height" value={o.defaultHeight} min={0} max={30} step={0.5} format={(v) => `${v} ft`} onCommit={(v) => set('defaultHeight', v)} onLive={(v) => set('defaultHeight', v)} width={170} />
+        </div>
+      )}
+      {(t === 'wall' || t === 'wallbox' || t === 'stamp' || (wallish && o.autoWall)) && (
+        <Check checked={o.castShadow} onChange={(v) => set('castShadow', v)} label="Cast shadows" title="Contact shadow and light/sun occlusion" />
+      )}
+      {t === 'stamp' && (
+        <div class="opt-group">
+          <Slider label="Rotation" value={o.stampRotation} min={0} max={345} step={15} format={(v) => `${v}°`} onCommit={(v) => set('stampRotation', v)} onLive={(v) => set('stampRotation', v)} width={170} />
+        </div>
+      )}
+      {t === 'select' && (
+        <div class="opt-group">
+          <IconButton title="Bring to front (Ctrl+Shift+])" onClick={() => ed.reorderSelected('front')} disabled={!ed.selection.length}><ChevronsUp size={15} /></IconButton>
+          <IconButton title="Send to back (Ctrl+Shift+[)" onClick={() => ed.reorderSelected('back')} disabled={!ed.selection.length}><ChevronsDown size={15} /></IconButton>
+        </div>
+      )}
+
+      <div class="grow hint" title={HINTS[t]}>{HINTS[t]}</div>
+
+      <div class="opt-group">
+        <IconButton title="Snap to half-grid (hold Ctrl to bypass)" active={ed.view.snap} onClick={() => { ed.view.snap = !ed.view.snap; ed.emit('view'); }}><Magnet size={15} /></IconButton>
+        <IconButton title="Toggle grid (G)" active={ed.view.showGrid} onClick={() => { ed.view.showGrid = !ed.view.showGrid; ed.emit('view'); }}><Grid3x3 size={15} /></IconButton>
+        <IconButton title="Toggle dynamic lighting (Shift+L)" active={ed.view.showLighting} onClick={() => { ed.view.showLighting = !ed.view.showLighting; ed.emit('view'); }}><Lightbulb size={15} /></IconButton>
+      </div>
+    </div>
+  );
+}
+
+/** Second strip: global lighting environment. */
+export function LightingBar() {
+  const ed = useEditor();
+  useTopics(ed, 'doc', 'view');
+  const d = ed.doc, sun = d.sunlight;
+  const live = () => ed.touch();
+  return (
+    <div class="optionsbar lighting" role="toolbar" aria-label="Lighting">
+      <Check checked={ed.view.showLighting} onChange={(v) => { ed.view.showLighting = v; ed.emit('view'); }} label="2D Shadows" />
+      <ColorField label="Ambient" value={d.ambientColor} onLive={(v) => { d.ambientColor = v; live(); }} onCommit={(v) => { d.ambientColor = v; ed.commit(); }} />
+      <Slider label="Darkness" value={Math.round(d.ambientDarkness * 100)} min={0} max={95} format={(v) => `${v}%`}
+        onLive={(v) => { d.ambientDarkness = v / 100; live(); }} onCommit={(v) => { d.ambientDarkness = v / 100; ed.commit(); }} width={180} />
+      <div class="opt-sep" />
+      <Check checked={sun.enabled} onChange={(v) => { sun.enabled = v; ed.commit(); }} label="Sun" title="Outdoor directional sunlight and shadows" />
+      {sun.enabled && (
+        <>
+          <ColorField value={sun.color} onLive={(v) => { sun.color = v; live(); }} onCommit={(v) => { sun.color = v; ed.commit(); }} />
+          <Slider label="Azimuth" value={sun.angle} min={0} max={359} format={(v) => `${v}°`} onLive={(v) => { sun.angle = v; live(); }} onCommit={(v) => { sun.angle = v; ed.commit(); }} width={170} />
+          <Slider label="Length" value={sun.shadowLength} min={10} max={300} format={(v) => `${v}px`} onLive={(v) => { sun.shadowLength = v; live(); }} onCommit={(v) => { sun.shadowLength = v; ed.commit(); }} width={170} />
+          <Slider label="Strength" value={Math.round(sun.intensity * 100)} min={0} max={100} format={(v) => `${v}%`} onLive={(v) => { sun.intensity = v / 100; live(); }} onCommit={(v) => { sun.intensity = v / 100; ed.commit(); }} width={150} />
+        </>
+      )}
+    </div>
+  );
+}

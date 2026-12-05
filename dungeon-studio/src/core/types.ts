@@ -1,0 +1,111 @@
+// Data model. Everything in MapDoc is plain JSON so it can be cloned, diffed and saved as-is.
+
+export interface Pt { x: number; y: number }
+
+export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'lighten' | 'darken' | 'soft-light';
+export type BrushTip = 'soft' | 'hard' | 'splatter' | 'stipple' | 'chalk';
+export type ShadowShape = 'auto' | 'circle' | 'rect' | 'custom';
+export type AssetCategory = 'tiles' | 'walls' | 'objects' | 'lights';
+
+interface ElementBase {
+  id: string;
+  name?: string;
+  hidden?: boolean;
+  opacity: number;        // 0..100
+  height: number;         // elevation in feet; drives draw order and shadow length
+  dropShadow: boolean;    // soft contact shadow under the element
+  shadowBlur: number;
+  blocksLight: boolean;   // acts as an occluder for dynamic lights and sun
+}
+
+export interface BoxEl extends ElementBase {
+  type: 'box';
+  x: number; y: number; w: number; h: number;
+  assetId: string; wallAssetId: string;
+  autoWall: boolean; wallThickness: number;
+}
+export interface PolygonEl extends ElementBase {
+  type: 'polygon';
+  points: Pt[];
+  assetId: string; wallAssetId: string;
+  autoWall: boolean; wallThickness: number;
+}
+export interface WallBoxEl extends ElementBase {
+  type: 'wallbox';
+  x: number; y: number; w: number; h: number;
+  assetId: string; thickness: number;
+}
+export interface WallEl extends ElementBase {
+  type: 'wall';
+  x1: number; y1: number; x2: number; y2: number;
+  assetId: string; thickness: number;
+}
+export interface TerrainPoint extends Pt { seed: number }
+export interface TerrainEl extends ElementBase {
+  type: 'terrain';
+  points: TerrainPoint[];
+  assetId: string; brushTip: BrushTip; brushSize: number; softness: number;
+}
+export interface StampEl extends ElementBase {
+  type: 'stamp';
+  x: number; y: number; w: number; h: number; rotation: number;
+  assetId: string; shadowShape: ShadowShape;
+}
+export interface LightEl extends ElementBase {
+  type: 'light';
+  x: number; y: number;
+  color: string; radius: number; intensity?: number;
+}
+
+export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | TerrainEl | StampEl | LightEl;
+export type ElementType = MapElement['type'];
+
+export interface Layer {
+  id: string;
+  name: string;
+  group: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  blendMode: BlendMode;
+  elements: MapElement[];
+}
+
+export interface Sunlight {
+  enabled: boolean;
+  color: string;
+  intensity: number;
+  angle: number;        // azimuth in degrees
+  shadowLength: number; // px of shadow per 10 ft of height
+}
+
+export interface MapDoc {
+  title: string;
+  cols: number;
+  rows: number;
+  gridSize: number;     // px per square (5 ft)
+  gridColor: string;
+  gridOpacity: number;  // 0..1
+  ambientColor: string;
+  ambientDarkness: number; // 0..1
+  sunlight: Sunlight;
+  layers: Layer[];      // index 0 = top of stack, drawn last
+}
+
+export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'stamp' | 'light' | 'eraser' | 'pan';
+
+export interface ToolOptions {
+  brushTip: BrushTip;
+  brushSize: number;
+  brushSoftness: number;
+  autoWall: boolean;
+  wallThickness: number;
+  defaultHeight: number;
+  castShadow: boolean;
+  stampRotation: number;
+}
+
+export interface ViewState {
+  camX: number; camY: number; zoom: number;
+  showGrid: boolean; showLighting: boolean; snap: boolean;
+}
