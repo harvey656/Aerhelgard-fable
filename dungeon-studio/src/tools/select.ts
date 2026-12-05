@@ -62,6 +62,13 @@ export function createSelectTool(): Tool {
       if (k === 'p1') { el.x1 = target.x; el.y1 = target.y; } else { el.x2 = target.x; el.y2 = target.y; }
     } else if (k === 'vertex' && (el.type === 'polygon' || el.type === 'wallpath') && m.handle.index !== undefined) {
       el.points[m.handle.index] = { x: pt.x, y: pt.y };
+    } else if (k === 'radius' && el.type === 'emitter') {
+      el.radius = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 0, 2000);
+    } else if (k === 'plume' && el.type === 'emitter') {
+      el.length = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 0, 4000);
+      let deg = Math.atan2(p.raw.y - el.y, p.raw.x - el.x) / DEG;
+      if (p.shift) deg = Math.round(deg / 15) * 15;
+      el.angle = Math.round(deg);
     } else if (k === 'radius' && el.type === 'light') {
       el.radius = clamp(Math.round(Math.hypot(p.raw.x - el.x, p.raw.y - el.y)), 20, 4000);
     }

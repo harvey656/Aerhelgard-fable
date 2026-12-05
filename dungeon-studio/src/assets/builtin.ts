@@ -1,6 +1,7 @@
 import type { Asset } from './asset';
 import { mulberry32 } from './rng';
 import type { Pt } from '../core/types';
+import { FX_PRESETS, type SpriteShape } from '../core/fx';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -444,6 +445,54 @@ export function buildLightAssets(): Asset[] {
   });
 }
 
+/** White, soft-edged particle sprites; the emitter tints them. */
+function spriteFor(shape: SpriteShape): HTMLCanvasElement {
+  const S = 64, [c, g] = canvas(S, S);
+  const rng = mulberry32(shape.length * 977 + 13);
+  const blob = (x: number, y: number, r: number, a: number) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.55, `rgba(255,255,255,${a * 0.45})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  switch (shape) {
+    case 'soft': blob(32, 32, 30, 1); break;
+    case 'mote': blob(32, 32, 14, 1); break;
+    case 'smoke':
+      for (let i = 0; i < 7; i++) blob(32 + (rng() - 0.5) * 22, 32 + (rng() - 0.5) * 22, 14 + rng() * 10, 0.5);
+      break;
+    case 'flame': { // teardrop pointing up
+      const gr = g.createLinearGradient(0, 62, 0, 2);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(32, 2); g.bezierCurveTo(48, 24, 56, 38, 32, 62); g.bezierCurveTo(8, 38, 16, 24, 32, 2); g.fill();
+      blob(32, 44, 16, 0.6);
+      break;
+    }
+    case 'spark':
+      blob(32, 32, 9, 1);
+      g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(32, 6); g.lineTo(32, 58); g.moveTo(6, 32); g.lineTo(58, 32); g.stroke();
+      break;
+    case 'ring':
+      blob(32, 32, 12, 1);
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 20, 0, Math.PI * 2); g.stroke();
+      break;
+  }
+  return c;
+}
+
+export function buildFxAssets(): Asset[] {
+  return FX_PRESETS.map((p) => {
+    const c = spriteFor(p.shape);
+    // The thumbnail is the sprite on a dark chip, tinted like the effect, so it reads in the panel.
+    const [t, g] = canvas(64, 64);
+    g.fillStyle = '#16181d'; g.fillRect(0, 0, 64, 64);
+    g.globalAlpha = Math.min(1, p.params.alpha + 0.3); g.drawImage(c, 0, 0);
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.6; g.fillStyle = p.params.colorA; g.fillRect(0, 0, 64, 64);
+    return { id: p.id, name: p.name, category: 'fx', folder: 'Core Effects', builtin: true, image: c, thumbUrl: t.toDataURL(), fx: p.params } satisfies Asset;
+  });
+}
+
 export function buildDefaultAssets(): Asset[] {
-  return [...buildTileAssets(), ...buildObjectAssets(), ...buildLightAssets()];
+  return [...buildTileAssets(), ...buildObjectAssets(), ...buildLightAssets(), ...buildFxAssets()];
 }

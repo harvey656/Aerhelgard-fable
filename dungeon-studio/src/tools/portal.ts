@@ -34,7 +34,7 @@ export function portalTool(): Tool {
     const style = portalStyleFor(o.portalKind, o.portalStyle);
     return makePortal({
       x: pl.x, y: pl.y, rotation: pl.rotation, thickness: pl.thickness, w: o.portalWidth * ed.doc.gridSize,
-      kind: o.portalKind, style, color: STYLE_COLOR[style], open: o.portalOpen, flip: o.portalFlip,
+      kind: o.portalKind, style, color: STYLE_COLOR[style], open: o.portalOpen, flip: o.portalFlip, assetId: o.portalAsset || undefined,
     });
   };
   return {
@@ -52,12 +52,13 @@ export function portalTool(): Tool {
       return false;
     },
     overlay(ed, ctx, s) {
+      const art = ed.assets.get(ed.options.portalAsset)?.image;
       if (!ghost) return;
       const el = build(ed, ghost);
       ctx.save();
       ctx.globalAlpha = 0.7;
       if (el.kind === 'secret') { ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(el.x, el.y, 5 / s, 0, Math.PI * 2); ctx.fill(); }
-      drawPortal(ctx, el);
+      drawPortal(ctx, el, art);
       ctx.globalAlpha = 1;
       ctx.strokeStyle = ghost.onWall ? '#4ade80' : '#f59e0b'; ctx.lineWidth = 1.25 / s; ctx.setLineDash([4 / s, 3 / s]);
       ctx.translate(el.x, el.y); ctx.rotate(el.rotation * Math.PI / 180);

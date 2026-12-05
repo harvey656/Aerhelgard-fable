@@ -41,7 +41,7 @@ export function InspectorPanel() {
     if (commit) ed.commit();
   };
   const layerOf = el ? findElement(ed.doc, el.id)?.layer : undefined;
-  const asset = el && 'assetId' in el ? ed.assets.get(el.assetId) : null;
+  const asset = el && 'assetId' in el && el.assetId ? ed.assets.get(el.assetId) : null;
 
   return (
     <section class="panel inspector" aria-label="Properties inspector">
@@ -106,8 +106,45 @@ export function InspectorPanel() {
               <Check checked={el.gmOnly} onChange={(v) => edit((e) => { if (e.type === 'label') e.gmOnly = v; })} label="GM only (not exported)" />
             </>
           )}
+          {!many && el.type === 'emitter' && (
+            <>
+              <div class="row">
+                <NumField label="Count" value={el.count} min={0} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.count = Math.round(v); })} width={70} />
+                <NumField label="Area" value={Math.round(el.radius)} min={0} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.radius = v; })} width={70} />
+              </div>
+              <div class="row">
+                <NumField label="Length" value={Math.round(el.length)} min={0} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.length = v; })} width={70} />
+                <NumField label="Angle" value={Math.round(el.angle)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.angle = v; })} width={70} suffix="°" />
+              </div>
+              <div class="row">
+                <NumField label="Size" value={Math.round(el.size0)} min={1} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.size0 = v; })} width={70} />
+                <NumField label="End" value={Math.round(el.size1)} min={1} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.size1 = v; })} width={70} />
+              </div>
+              <Slider label="Opacity" value={Math.round(el.alpha * 100)} min={0} max={100} format={(v) => `${v}%`}
+                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.alpha = v / 100; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.alpha = v / 100; })} />
+              <Slider label="Fade" value={Math.round(el.fade * 50)} min={0} max={200} format={(v) => `${v}%`}
+                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.fade = v / 50; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.fade = v / 50; })} />
+              <Slider label="Scatter" value={Math.round(el.turbulence * 100)} min={0} max={100} format={(v) => `${v}%`}
+                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.turbulence = v / 100; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.turbulence = v / 100; })} />
+              <div class="row">
+                <Check checked={el.tint} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.tint = v; })} label="Tint" />
+                {el.tint && <ColorField value={el.colorA} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.colorA = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.colorA = v; })} />}
+                {el.tint && <ColorField value={el.colorB} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.colorB = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.colorB = v; })} />}
+              </div>
+              <div class="row">
+                <Check checked={el.emissive} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.emissive = v; })} label="Glow (above lighting)" />
+                <Check checked={el.blend === 'screen'} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.blend = v ? 'screen' : 'normal'; })} label="Additive" />
+              </div>
+              <Check checked={el.orient} onChange={(v) => edit((e) => { if (e.type === 'emitter') e.orient = v; })} label="Point along drift" />
+              <Slider label="Light" value={Math.round(el.lightRadius)} min={0} max={600} step={10} format={(v) => (v ? `${v}px` : 'off')}
+                onLive={(v) => edit((e) => { if (e.type === 'emitter') e.lightRadius = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.lightRadius = v; })} />
+              {el.lightRadius > 0 && <ColorField label="Light colour" value={el.lightColor} onLive={(v) => edit((e) => { if (e.type === 'emitter') e.lightColor = v; }, false)} onCommit={(v) => edit((e) => { if (e.type === 'emitter') e.lightColor = v; })} />}
+              <button class="btn-mini" onClick={() => edit((e) => { if (e.type === 'emitter') e.seed = Math.floor(Math.random() * 1e9); })}>Reroll pattern</button>
+            </>
+          )}
           {!many && el.type === 'stairs' && (
             <>
+              {el.assetId && <div class="row"><span class="dim">{ed.assets.get(el.assetId)?.name ?? 'Missing art'}</span><button class="btn-mini" onClick={() => edit((e) => { if (e.type === 'stairs') e.assetId = undefined; })}>Use drawn</button></div>}
               <Select label="Direction" value={el.dir} width={150} options={[{ value: 'up', label: 'Up' }, { value: 'down', label: 'Down (below floor)' }]}
                 onChange={(v) => edit((e) => { if (e.type === 'stairs') e.dir = v as 'up' | 'down'; })} />
               <Select label="Style" value={el.style} width={150} options={[{ value: 'stone', label: 'Stone' }, { value: 'wood', label: 'Wood' }, { value: 'spiral', label: 'Spiral' }]}
@@ -130,6 +167,7 @@ export function InspectorPanel() {
           )}
           {!many && el.type === 'portal' && (
             <>
+              {el.assetId && <div class="row"><span class="dim">{ed.assets.get(el.assetId)?.name ?? 'Missing art'}</span><button class="btn-mini" onClick={() => edit((e) => { if (e.type === 'portal') e.assetId = undefined; })}>Use drawn</button></div>}
               <Select label="Type" value={el.kind} width={150} options={PORTAL_KINDS}
                 onChange={(v) => edit((e) => { if (e.type === 'portal') { const d = PORTAL_DEFAULTS[v]; e.kind = v; e.style = portalStyleFor(v, e.style); e.cutsWall = d.cutsWall; e.blocksLight = d.blocksLight; e.color = STYLE_COLOR[e.style]; } })} />
               {PORTAL_STYLES[el.kind] && <Select label="Style" value={el.style} width={150} options={PORTAL_STYLES[el.kind]!} onChange={(v) => edit((e) => { if (e.type === 'portal') { e.style = v; e.color = STYLE_COLOR[v]; } })} />}
@@ -182,7 +220,7 @@ export function InspectorPanel() {
             </div>
           )}
 
-          {el.type !== 'light' && el.type !== 'portal' && el.type !== 'stairs' && el.type !== 'label' && (
+          {el.type !== 'light' && el.type !== 'portal' && el.type !== 'stairs' && el.type !== 'emitter' && el.type !== 'label' && (
             <div class="group">
               <div class="group-title">Shadows &amp; Occlusion</div>
               <Check checked={el.dropShadow} onChange={(v) => edit((e) => { e.dropShadow = v; })} label="Contact shadow" />

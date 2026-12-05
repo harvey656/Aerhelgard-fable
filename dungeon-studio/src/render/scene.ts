@@ -2,7 +2,7 @@ import type { LightingQuality, MapDoc, MapElement } from '../core/types';
 import type { AssetLibrary } from '../assets/library';
 import { collectScene, sortedByHeight } from '../core/elements';
 import { hexToRgba } from '../core/geometry';
-import { drawElement, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
+import { drawElement, drawTopFx, drawTopLabels, layerNeedsSurface, setLabelMode, setWallCuts } from './elements';
 import { collectCuts } from '../core/portals';
 import { renderLighting } from './lighting';
 import { blitSurface, getSurface, scaleOf } from './surface';
@@ -91,6 +91,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: 
     const { occluders, lights } = collectScene(doc, assets);
     renderLighting(ctx, doc, assets, lights, occluders, opts.live ?? opts.backdrop, opts.lightingQuality);
   }
+  drawTopFx(ctx, doc, assets);
   if (opts.showGrid) drawGrid(ctx, doc);
   if ((opts.labels ?? 'all') !== 'none') drawTopLabels(ctx, doc);
 

@@ -7,6 +7,7 @@ import { portalCorners } from '../core/portals';
 import { rectsIntersect, boundsOfPoints } from '../core/geometry';
 import { drawPortal } from './portal';
 import { drawStairs } from './stairs';
+import { drawEmitter } from './fx';
 import { drawLabel, type LabelMode } from './label';
 import { drawTerrain } from './terrain';
 import { scaleOf } from './surface';
@@ -132,8 +133,9 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: MapElement, asset
       });
       break;
     }
-    case 'portal': drawPortal(ctx, el); break;
-    case 'stairs': drawStairs(ctx, el); break;
+    case 'portal': drawPortal(ctx, el, assets.get(el.assetId ?? '')?.image); break;
+    case 'stairs': drawStairs(ctx, el, assets.get(el.assetId ?? '')?.image); break;
+    case 'emitter': if (!el.emissive) drawEmitter(ctx, el, assets); break;
     case 'label': if (!el.aboveLight) drawLabel(ctx, el, labelMode); break;
     case 'stamp': {
       const a = assets.get(el.assetId);
@@ -191,6 +193,18 @@ export function drawWallMask(ctx: CanvasRenderingContext2D, doc: MapDoc, assets:
     for (const el of layer.elements) if (!el.hidden && hasWallStroke(el)) strokeWallOf(ctx, el, assets);
   }
   solidStroke = null;
+}
+
+/** Glowing effects (fire, embers, magic) drawn after lighting so they stay bright in the dark. */
+export function drawTopFx(ctx: CanvasRenderingContext2D, doc: MapDoc, assets: AssetLibrary): void {
+  for (let l = doc.layers.length - 1; l >= 0; l--) {
+    const layer = doc.layers[l];
+    if (!layer.visible) continue;
+    ctx.save();
+    ctx.globalAlpha *= layer.opacity / 100;
+    for (const el of layer.elements) if (el.type === 'emitter' && el.emissive && !el.hidden) { ctx.save(); ctx.globalAlpha *= (el.opacity ?? 100) / 100; drawEmitter(ctx, el, assets); ctx.restore(); }
+    ctx.restore();
+  }
 }
 
 /** Labels that float above lighting; drawn after the light pass. */

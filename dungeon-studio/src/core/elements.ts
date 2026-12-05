@@ -1,9 +1,10 @@
 import type {
-  BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, StairsEl, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
+  BoxEl, Layer, LabelEl, LightEl, MapDoc, MapElement, PortalEl, StairsEl, EmitterEl, FxParams, Pt, PolygonEl, ShadowShape, StampEl, TerrainEl, WallBoxEl, WallEl, WallPathEl,
 } from './types';
 import { DEG, boundsOfPoints, pointInPolygon, pointToSegmentDist, rotatePoint, type Rect } from './geometry';
 import { uid } from './ids';
 import { labelBox, labelCorners } from './labels';
+import { CUSTOM_FX as DEFAULT_FX, fxExtent } from './fx';
 import { distToPolyline, flattenPath } from './path';
 import { PORTAL_DEFAULTS, collectCuts, cutSegment, portalBlocker, portalCorners } from './portals';
 
@@ -76,6 +77,9 @@ export function makeStairs(p: Partial<StairsEl> & Pick<StairsEl, 'x' | 'y'>): St
   const h = p.h ?? 140;
   return { id: uid(), type: 'stairs', rotation: 0, w: 140, h, dir: 'up', style: 'stone', steps: Math.max(3, Math.round(h / 20)), ...common({ height: 0, dropShadow: false, blocksLight: false }), ...p };
 }
+export function makeEmitter(p: Partial<EmitterEl> & Pick<EmitterEl, 'x' | 'y' | 'assetId'> & Partial<FxParams>): EmitterEl {
+  return { id: uid(), type: 'emitter', seed: Math.floor(Math.random() * 1e9), ...DEFAULT_FX, ...common({ height: 0, dropShadow: false, blocksLight: false }), ...p };
+}
 export function makeLabel(p: Partial<LabelEl> & Pick<LabelEl, 'x' | 'y'>): LabelEl {
   return {
     id: uid(), type: 'label', text: 'Label', size: 28, color: '#f5f1e6', outline: '#000000', font: 'serif', bold: true,
@@ -111,6 +115,7 @@ export function typeLabel(el: MapElement): string {
     case 'stamp': return 'Object';
     case 'stairs': return el.dir === 'down' ? 'Stairs Down' : 'Stairs Up';
     case 'light': return 'Light';
+    case 'emitter': return 'Effect';
   }
 }
 
@@ -178,6 +183,7 @@ export function elementBounds(el: MapElement, assets: AssetLookup): Rect {
     }
     case 'stamp': case 'stairs': return boundsOfPoints(stampCorners(el));
     case 'light': return { x: el.x - 12, y: el.y - 12, w: 24, h: 24 };
+    case 'emitter': { const r = Math.max(fxExtent(el) * 0.5, 20); return { x: el.x - r, y: el.y - r, w: r * 2, h: r * 2 }; }
   }
   void assets;
 }
@@ -194,6 +200,7 @@ export function stampCorners(el: { x: number; y: number; w: number; h: number; r
 export function hitTest(el: MapElement, wx: number, wy: number, tol = 0): boolean {
   switch (el.type) {
     case 'light': return Math.hypot(wx - el.x, wy - el.y) <= 22 + tol;
+    case 'emitter': return Math.hypot(wx - el.x, wy - el.y) <= Math.max(22, el.radius) + tol;
     case 'stamp': case 'stairs': {
       const l = rotatePoint({ x: wx, y: wy }, -(el.rotation || 0) * DEG, { x: el.x, y: el.y });
       return Math.abs(l.x - el.x) <= el.w / 2 + tol && Math.abs(l.y - el.y) <= el.h / 2 + tol;
@@ -289,6 +296,10 @@ export function collectScene(doc: MapDoc, assets: AssetLookup): { occluders: Occ
     for (const el of layer.elements) {
       if (el.hidden) continue;
       if (el.type === 'light') { lights.push(el); continue; }
+      if (el.type === 'emitter') { // fire and magic also light their surroundings
+        if (el.lightRadius > 0) lights.push({ id: el.id, type: 'light', x: el.x, y: el.y, color: el.lightColor, radius: el.lightRadius, intensity: 0.9, size: Math.max(6, el.radius * 0.6), height: 7, opacity: el.opacity } as LightEl);
+        continue;
+      }
       if (el.type === 'portal') {
         const seg = portalBlocker(el);
         if (seg && elevation(el) > 0) occluders.push({ x1: seg.a.x, y1: seg.a.y, x2: seg.b.x, y2: seg.b.y, height: elevation(el), owner: el.id, isStamp: false });

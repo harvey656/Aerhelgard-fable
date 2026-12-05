@@ -69,11 +69,12 @@ export function ImportDialog() {
   const cats: { value: AssetCategory; label: string }[] = [
     { value: 'tiles', label: 'Seamless floor / terrain tile' }, { value: 'walls', label: 'Wall texture tile' },
     { value: 'objects', label: 'Placeable object / token stamp' }, { value: 'lights', label: 'Light gobo / aura' },
+    { value: 'fx', label: 'Particle sprite (smoke, fire, dust…)' }, { value: 'portals', label: 'Door / window art' }, { value: 'stairs', label: 'Stairs art' },
   ];
   return (
     <Modal title="Import Custom Art" width={560} onClose={() => uiStore.close()} footer={<button class="btn" onClick={() => uiStore.close()}>Close</button>}>
       <div class="form-grid">
-        <p class="dim">Import images or a whole folder. Folders become a collapsible tree in the library; folders named “Floors”, “Walls”, “Objects” or “Lights” are sorted automatically. Imported art is saved inside your project file.</p>
+        <p class="dim">Import images or a whole folder. Folders become a collapsible tree in the library; folders named “Floors”, “Walls”, “Objects”, “Lights”, “FX”, “Doors” or “Stairs” are sorted automatically. Imported art is saved inside your project file.</p>
         <Select label="Default category" value={s.category} options={cats} onChange={(v) => uiStore.patchImport({ category: v })} />
         <Check checked={s.autoDetect} onChange={(v) => uiStore.patchImport({ autoDetect: v })} label="Auto-sort subfolders by name (Floors/, Walls/, Objects/…)" />
         {(s.category === 'tiles' || s.category === 'walls') && (

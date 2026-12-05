@@ -18,6 +18,7 @@ function outline(ctx: CanvasRenderingContext2D, el: MapElement, s: number) {
       ctx.rect(el.x + t, el.y + t, el.w - el.thickness, el.h - el.thickness);
       break;
     }
+    case 'emitter': ctx.arc(el.x, el.y, Math.max(8, el.radius), 0, Math.PI * 2); break;
     case 'wall': ctx.moveTo(el.x1, el.y1); ctx.lineTo(el.x2, el.y2); break;
     case 'polygon': el.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); break;
     case 'wallpath': flattenPath(el.points, el.closed, el.smooth).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); if (el.closed) ctx.closePath(); break;
@@ -75,13 +76,14 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ed: Editor, s: number
         const rot = handles.find((h) => h.kind === 'rotate');
         if (rot) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(rot.x, rot.y); ctx.stroke(); }
       }
+      if (el.type === 'emitter') { const pl = handles.find((h) => h.kind === 'plume'); if (pl) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(pl.x, pl.y); ctx.stroke(); } }
       if (el.type === 'light') { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1 / s; ctx.beginPath(); ctx.moveTo(el.x, el.y); ctx.lineTo(el.x + el.radius, el.y); ctx.stroke(); }
       for (const h of handles) {
-        const r = (h.kind === 'rotate' || h.kind === 'radius' ? 5.5 : 4.5) / s;
-        ctx.fillStyle = h.kind === 'rotate' || h.kind === 'radius' ? '#facc15' : '#ffffff';
+        const r = (h.kind === 'rotate' || h.kind === 'radius' || h.kind === 'plume' ? 5.5 : 4.5) / s;
+        ctx.fillStyle = h.kind === 'rotate' || h.kind === 'radius' || h.kind === 'plume' ? '#facc15' : '#ffffff';
         ctx.strokeStyle = '#0b3b52'; ctx.lineWidth = 1.25 / s;
         ctx.beginPath();
-        if (h.kind === 'rotate' || h.kind === 'radius' || h.kind === 'vertex' || h.kind === 'p1' || h.kind === 'p2') ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+        if (h.kind === 'rotate' || h.kind === 'radius' || h.kind === 'plume' || h.kind === 'vertex' || h.kind === 'p1' || h.kind === 'p2') ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
         else ctx.rect(h.x - r, h.y - r, r * 2, r * 2);
         ctx.fill(); ctx.stroke();
       }

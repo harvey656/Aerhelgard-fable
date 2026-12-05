@@ -399,6 +399,30 @@ try {
     await page.keyboard.press('v');
   }
 
+  console.log('Effects & custom art');
+  {
+    await page.keyboard.press('x');
+    ok((await ev(() => editor.tool)) === 'fx', 'X selects the effects tool');
+    const a = await sq(10, 10);
+    await page.mouse.click(a.x, a.y);
+    const em = await ev(() => { const e = editor.selectedElements()[0]; return e && { type: e.type, asset: e.assetId, n: e.count }; });
+    ok(em && em.type === 'emitter' && em.asset === 'fx_fire' && em.n > 0, 'click places the selected effect');
+    const res = await ev(async () => {
+      const mk = async (name) => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(8, 8, 24, 24); const b = await new Promise((r) => c.toBlob(r)); return new File([b], name + '.png', { type: 'image/png' }); };
+      const out = {};
+      for (const cat of ['fx', 'portals', 'stairs']) {
+        const r = await editor.assets.importEntries([{ file: await mk(cat), path: [] }], { category: cat, folder: '', autoDetect: false, blocksLight: false, tileSquares: 2, gridSize: 70 });
+        const a = r.added[0]; out[cat] = !!a && a.category === cat && (cat === 'fx' ? !!a.fx : !!a.w);
+      }
+      const ser = editor.assets.serializeCustom();
+      out.saved = ser.some((s) => s.category === 'fx' && s.fx);
+      return out;
+    });
+    ok(res.fx && res.portals && res.stairs, 'custom FX, door and stairs art import with the right defaults');
+    ok(res.saved, 'custom effect recipes are saved with the project');
+    await page.keyboard.press('v');
+  }
+
   console.log('Levels');
   const lv0 = await count();
   await page.click('.level-add');

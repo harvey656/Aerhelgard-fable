@@ -130,12 +130,21 @@ export function normalizeElement(raw: unknown): MapElement | null {
       const dir = r.dir === 'down' ? 'down' : 'up';
       const style = (['stone', 'wood', 'spiral'].includes(str(r.style, '')) ? str(r.style, '') : 'stone') as StairsStyle;
       const h = clamp(num(r.h, 140), 20, 2000);
-      return { ...base, type: 'stairs', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 140), 20, 2000), h, dir, style, steps: Math.round(clamp(num(r.steps, Math.round(h / 20)), 2, 60)), linkId: typeof r.linkId === 'string' ? r.linkId : undefined };
+      return { ...base, type: 'stairs', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 140), 20, 2000), h, dir, style, steps: Math.round(clamp(num(r.steps, Math.round(h / 20)), 2, 60)), linkId: typeof r.linkId === 'string' ? r.linkId : undefined, assetId: typeof r.assetId === 'string' && r.assetId ? r.assetId : undefined };
+    }
+    case 'emitter': {
+      const n = (k: string, d: number, lo: number, hi: number) => clamp(num(r[k], d), lo, hi);
+      return { ...base, type: 'emitter', x: num(r.x, 0), y: num(r.y, 0), assetId: str(r.assetId, 'fx_smoke'), seed: Math.floor(num(r.seed, 1)),
+        count: Math.round(n('count', 30, 0, 2000)), radius: n('radius', 20, 0, 2000), length: n('length', 60, 0, 4000), angle: num(r.angle, -90),
+        size0: n('size0', 20, 1, 800), size1: n('size1', 20, 1, 800), alpha: n('alpha', 0.8, 0, 1), fade: n('fade', 0.8, 0, 6),
+        colorA: color(r.colorA, '#ffffff'), colorB: color(r.colorB, '#ffffff'), tint: bool(r.tint, true), blend: r.blend === 'screen' ? 'screen' : 'normal',
+        emissive: bool(r.emissive, false), orient: bool(r.orient, false), turbulence: n('turbulence', 0.5, 0, 1),
+        lightRadius: n('lightRadius', 0, 0, 2000), lightColor: color(r.lightColor, '#ff9838') };
     }
     case 'portal': {
       const kinds = ['door', 'double', 'window', 'arch', 'gate', 'secret', 'opening'];
       const kind = (kinds.includes(str(r.kind, 'door')) ? str(r.kind, 'door') : 'door') as PortalKind;
-      return { ...base, type: 'portal', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 70), 10, 1000), thickness: clamp(num(r.thickness, 14), 2, 80), kind, style: ((['wood', 'banded', 'iron', 'stone', 'glass', 'barred', 'shuttered'].includes(str(r.style, '')) ? str(r.style, '') : PORTAL_DEFAULTS[kind].style) as PortalStyle), open: bool(r.open, false), flip: bool(r.flip, false), cutsWall: bool(r.cutsWall, true), color: color(r.color, '#8a5a2b') };
+      return { ...base, type: 'portal', x: num(r.x, 0), y: num(r.y, 0), rotation: num(r.rotation, 0), w: clamp(num(r.w, 70), 10, 1000), thickness: clamp(num(r.thickness, 14), 2, 80), kind, style: ((['wood', 'banded', 'iron', 'stone', 'glass', 'barred', 'shuttered'].includes(str(r.style, '')) ? str(r.style, '') : PORTAL_DEFAULTS[kind].style) as PortalStyle), open: bool(r.open, false), flip: bool(r.flip, false), cutsWall: bool(r.cutsWall, true), color: color(r.color, '#8a5a2b'), assetId: typeof r.assetId === 'string' && r.assetId ? r.assetId : undefined };
     }
     case 'polygon': {
       const pts = points(r.points);

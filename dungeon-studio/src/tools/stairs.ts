@@ -16,7 +16,7 @@ export function stairsTool(): Tool {
   };
   const build = (ed: Editor, at: { x: number; y: number }, r: number) => {
     const { w, h } = dims(ed), o = ed.options;
-    return makeStairs({ x: at.x, y: at.y, w, h, rotation: r, dir: o.stairsDir, style: o.stairsStyle, steps: Math.max(3, Math.round(h / 20)) });
+    return makeStairs({ x: at.x, y: at.y, w, h, rotation: r, dir: o.stairsDir, style: o.stairsStyle, assetId: o.stairsAsset || undefined, steps: Math.max(3, Math.round(h / 20)) });
   };
   return {
     id: 'stairs',
@@ -50,7 +50,7 @@ export function stairsTool(): Tool {
       if (!at) return;
       const el = build(ed, at, rot);
       void s;
-      ctx.save(); ctx.globalAlpha = 0.75; drawStairs(ctx, el); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.75; drawStairs(ctx, el, ed.assets.get(ed.options.stairsAsset)?.image); ctx.restore();
     },
   };
 }

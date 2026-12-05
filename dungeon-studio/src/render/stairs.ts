@@ -3,6 +3,7 @@ import { DEG, hexToRgb } from '../core/geometry';
 import { scaleOf } from './surface';
 
 type Ctx = CanvasRenderingContext2D;
+type Img = CanvasImageSource & { width: number; height: number };
 
 const BASE: Record<StairsEl['style'], string> = { stone: '#8d8f97', wood: '#94683b', spiral: '#8d8f97' };
 
@@ -14,14 +15,15 @@ const shade = (hex: string, k: number) => {
 };
 
 /** Straight flight: treads shaded to read as rising (lighter toward the top) or sunk below the floor (darker with depth). */
-function flight(ctx: Ctx, el: StairsEl, px: number) {
+function flight(ctx: Ctx, el: StairsEl, px: number, art?: Img | null) {
   const { w, h, dir } = el;
   const n = Math.max(2, el.steps), sh = h / n, base = BASE[el.style], down = dir === 'down';
   ctx.save();
   ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip();
   ctx.fillStyle = '#08090c'; ctx.fillRect(-w / 2, -h / 2, w, h);
 
-  for (let i = 0; i < n; i++) {
+  if (art) ctx.drawImage(art, -w / 2, -h / 2, w, h);
+  for (let i = 0; i < n && !art; i++) {
     const y1 = h / 2 - i * sh, y0 = y1 - sh;
     const t = (i + 0.5) / n;
     ctx.fillStyle = shade(base, down ? -(0.12 + 0.62 * t) : -0.22 + 0.4 * t);
@@ -51,7 +53,7 @@ function flight(ctx: Ctx, el: StairsEl, px: number) {
     const deep = ctx.createLinearGradient(0, h / 2, 0, -h / 2);
     deep.addColorStop(0, 'rgba(0,0,0,0)'); deep.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = deep; ctx.fillRect(-w / 2, -h / 2, w, h);
-  } else { // side stringers
+  } else if (!art) { // side stringers
     const sw = Math.max(3, w * 0.05);
     ctx.fillStyle = shade(base, -0.35);
     ctx.fillRect(-w / 2, -h / 2, sw, h); ctx.fillRect(w / 2 - sw, -h / 2, sw, h);
@@ -92,13 +94,13 @@ function spiral(ctx: Ctx, el: StairsEl, px: number) {
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
 }
 
-export function drawStairs(ctx: Ctx, el: StairsEl): void {
+export function drawStairs(ctx: Ctx, el: StairsEl, art?: Img | null): void {
   const px = 1 / scaleOf(ctx);
   ctx.save();
   ctx.translate(el.x, el.y); ctx.rotate((el.rotation || 0) * DEG);
-  if (el.style === 'spiral') spiral(ctx, el, px); else flight(ctx, el, px);
+  if (el.style === 'spiral' && !art) spiral(ctx, el, px); else flight(ctx, el, px, art);
   // Faint chevron showing the way up/down is the run's far end.
-  if (el.style !== 'spiral') {
+  if (el.style !== 'spiral' && !art) {
     const c = Math.min(el.w * 0.18, el.h * 0.3, 22);
     ctx.strokeStyle = 'rgba(255,255,255,0.34)'; ctx.lineWidth = Math.max(px * 1.5, c * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(-c, c * 0.5); ctx.lineTo(0, -c * 0.5); ctx.lineTo(c, c * 0.5); ctx.stroke();

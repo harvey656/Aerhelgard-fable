@@ -65,10 +65,17 @@ export function OptionsBar() {
           <Select label="Font" value={o.labelFont} options={LABEL_FONTS} onChange={(v) => set('labelFont', v)} width={120} />
         </div>
       )}
+      {t === 'fx' && (
+        <div class="opt-group">
+          <Slider label="Scale" value={o.fxScale} min={0.25} max={3} step={0.25} format={(v) => `${v}×`} onCommit={(v) => set('fxScale', v)} onLive={(v) => set('fxScale', v)} width={140} />
+          <Slider label="Density" value={o.fxDensity} min={0.25} max={3} step={0.25} format={(v) => `${v}×`} onCommit={(v) => set('fxDensity', v)} onLive={(v) => set('fxDensity', v)} width={140} />
+        </div>
+      )}
       {t === 'stairs' && (
         <div class="opt-group">
           <Select label="Direction" value={o.stairsDir} options={[{ value: 'up', label: 'Up' }, { value: 'down', label: 'Down' }]} onChange={(v) => set('stairsDir', v as 'up' | 'down')} width={90} />
           <Select label="Style" value={o.stairsStyle} options={[{ value: 'stone', label: 'Stone' }, { value: 'wood', label: 'Wood' }, { value: 'spiral', label: 'Spiral' }]} onChange={(v) => set('stairsStyle', v as typeof o.stairsStyle)} width={100} />
+          {o.stairsAsset && ed.assets.get(o.stairsAsset) && <button class="btn-mini" title="Use the drawn stairs" onClick={() => set('stairsAsset', '')}>{ed.assets.get(o.stairsAsset)!.name} ✕</button>}
           <Slider label="Width" value={o.stairsWidth} min={1} max={6} step={0.5} format={(v) => `${v} sq`} onCommit={(v) => set('stairsWidth', v)} onLive={(v) => set('stairsWidth', v)} width={150} />
         </div>
       )}
@@ -77,6 +84,7 @@ export function OptionsBar() {
           <Select label="Type" value={o.portalKind} options={PORTAL_KINDS} onChange={(v) => { set('portalKind', v); set('portalStyle', portalStyleFor(v, o.portalStyle)); }} width={130} />
           {PORTAL_STYLES[o.portalKind] && <Select label="Style" value={portalStyleFor(o.portalKind, o.portalStyle)} options={PORTAL_STYLES[o.portalKind]!} onChange={(v) => set('portalStyle', v)} width={110} />}
           <Slider label="Width" value={o.portalWidth} min={0.5} max={4} step={0.5} format={(v) => `${v} sq`} onCommit={(v) => set('portalWidth', v)} onLive={(v) => set('portalWidth', v)} width={150} />
+          {o.portalAsset && ed.assets.get(o.portalAsset) && <button class="btn-mini" title="Use the drawn door" onClick={() => set('portalAsset', '')}>{ed.assets.get(o.portalAsset)!.name} ✕</button>}
           <Check checked={o.portalOpen} onChange={(v) => set('portalOpen', v)} label="Open" />
           <IconButton title="Flip swing (F)" active={o.portalFlip} onClick={() => set('portalFlip', !o.portalFlip)}><FlipHorizontal2 size={15} /></IconButton>
         </div>

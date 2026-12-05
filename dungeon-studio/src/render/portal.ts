@@ -91,7 +91,21 @@ function ringHandle(ctx: Ctx, x: number, y: number, t: number) {
 }
 
 /** Draws a door/window/etc. in its own local frame (u along the wall, v across it). */
-export function drawPortal(ctx: Ctx, el: PortalEl): void {
+/** Custom door art: scaled to the opening's width, doors swing open about their left hinge. */
+function drawArt(ctx: Ctx, el: PortalEl, img: CanvasImageSource & { width: number; height: number }) {
+  const iw = (img as HTMLImageElement).naturalWidth || img.width, ih = (img as HTMLImageElement).naturalHeight || img.height;
+  const h = el.w * (ih / (iw || 1));
+  ctx.save();
+  ctx.translate(el.x, el.y); ctx.rotate((el.rotation || 0) * DEG);
+  if (el.open && (el.kind === 'door' || el.kind === 'secret')) {
+    ctx.translate(-el.w / 2, 0); ctx.rotate((el.flip ? 1 : -1) * Math.PI / 2); ctx.translate(el.w / 2, 0);
+  }
+  ctx.drawImage(img, -el.w / 2, -h / 2, el.w, h);
+  ctx.restore();
+}
+
+export function drawPortal(ctx: Ctx, el: PortalEl, art?: (CanvasImageSource & { width: number; height: number }) | null): void {
+  if (art) { drawArt(ctx, el, art); return; }
   const hw = el.w / 2, t = el.thickness, ht = t / 2;
   const jamb = Math.max(5, t * 0.5);
   const dir = el.flip ? -1 : 1;

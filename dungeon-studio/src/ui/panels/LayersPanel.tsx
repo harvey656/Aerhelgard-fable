@@ -12,7 +12,7 @@ const BLENDS: { value: BlendMode; label: string }[] = [
 
 function elementName(el: MapElement, i: number, ed: ReturnType<typeof useEditor>): string {
   if (el.name) return el.name;
-  const asset = 'assetId' in el ? ed.assets.get(el.assetId)?.name : undefined;
+  const asset = 'assetId' in el && el.assetId ? ed.assets.get(el.assetId)?.name : undefined;
   return `${asset ?? typeLabel(el)} ${i + 1}`;
 }
 

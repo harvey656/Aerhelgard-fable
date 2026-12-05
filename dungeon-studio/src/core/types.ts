@@ -5,7 +5,26 @@ export interface Pt { x: number; y: number }
 export type BlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'lighten' | 'darken' | 'soft-light';
 export type BrushTip = 'soft' | 'hard' | 'splatter' | 'stipple' | 'chalk';
 export type ShadowShape = 'auto' | 'circle' | 'rect' | 'custom';
-export type AssetCategory = 'tiles' | 'walls' | 'objects' | 'lights';
+export type AssetCategory = 'tiles' | 'walls' | 'objects' | 'lights' | 'fx' | 'portals' | 'stairs';
+
+/** Recipe for a frozen particle plume (smoke, fire, dust…). Presets are assets; placed emitters carry their own copy. */
+export interface FxParams {
+  count: number;
+  radius: number;        // spawn area
+  length: number;        // how far the plume drifts
+  angle: number;         // drift direction in degrees (-90 = up the map)
+  size0: number; size1: number;   // particle size at birth / end of life
+  alpha: number;
+  fade: number;          // 0 = constant opacity, higher = fades sooner
+  colorA: string; colorB: string; // birth -> end tint
+  tint: boolean;         // recolour the sprite (off keeps imported art as-is)
+  blend: 'normal' | 'screen';
+  emissive: boolean;     // drawn after lighting so it glows in the dark
+  orient: boolean;       // sprites point along the drift (flames, sparks)
+  turbulence: number;    // 0..1 lateral scatter
+  lightRadius: number;   // >0 also lights the area
+  lightColor: string;
+}
 
 interface ElementBase {
   id: string;
@@ -62,6 +81,7 @@ export interface PortalEl extends ElementBase {
   flip: boolean;        // which side the door swings to
   cutsWall: boolean;    // removes the wall under it (visuals, shadows, VTT line of sight)
   color: string;
+  assetId?: string;     // custom door art ('portals' asset); replaces the drawn style
 }
 export type StairsStyle = 'stone' | 'wood' | 'spiral';
 /** A flight of steps. `w` is across, `h` along the run; travel direction is local -y. Down stairs are drawn sunk below the floor. */
@@ -73,6 +93,13 @@ export interface StairsEl extends ElementBase {
   style: StairsStyle;
   steps: number;
   linkId?: string;      // paired stairs on an adjacent level
+  assetId?: string;     // custom art ('stairs' asset); down stairs still get the sunken shading
+}
+export interface EmitterEl extends ElementBase, FxParams {
+  type: 'emitter';
+  x: number; y: number;
+  assetId: string;       // sprite (an 'fx' asset)
+  seed: number;
 }
 /** Text on the map: room numbers, notes, signs. */
 export interface LabelEl extends ElementBase {
@@ -106,7 +133,7 @@ export interface LightEl extends ElementBase {
   size?: number;         // physical size of the source in px; drives shadow softness in ray-traced mode
 }
 
-export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | StairsEl | LabelEl | TerrainEl | StampEl | LightEl;
+export type MapElement = BoxEl | PolygonEl | WallBoxEl | WallEl | WallPathEl | PortalEl | StairsEl | EmitterEl | LabelEl | TerrainEl | StampEl | LightEl;
 export type ElementType = MapElement['type'];
 
 export interface Layer {
@@ -156,7 +183,7 @@ export interface MapDoc {
   activeLevel?: number;
 }
 
-export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'stairs' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan';
+export type ToolId = 'select' | 'box' | 'polygon' | 'terrain' | 'wall' | 'wallbox' | 'portal' | 'stairs' | 'fx' | 'ellipse' | 'stamp' | 'light' | 'label' | 'ruler' | 'eraser' | 'pan';
 
 export interface ToolOptions {
   brushTip: BrushTip;
@@ -179,6 +206,10 @@ export interface ToolOptions {
   stairsDir: 'up' | 'down';
   stairsStyle: StairsStyle;
   stairsWidth: number;   // grid squares
+  stairsAsset: string;   // '' = drawn stairs
+  portalAsset: string;   // '' = drawn door/window
+  fxScale: number;
+  fxDensity: number;
 }
 
 export interface ViewState {

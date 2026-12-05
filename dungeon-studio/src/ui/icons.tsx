@@ -3,6 +3,6 @@ export {
   Undo2, Redo2, Grid3x3, Sun, Eye, EyeOff, Lock, LockOpen, Plus, Trash2, Copy, ChevronRight, ChevronDown,
   Folder, FolderOpen, Image as ImageIcon, Download, Upload, Save, FilePlus, ZoomIn, ZoomOut, Layers as LayersIcon,
   Maximize, X, ArrowUp, ArrowDown, FolderPlus, Settings, Keyboard, Info, Magnet, Lightbulb, Scan, FolderInput,
-  Footprints, Type, Spline, Waypoints, DoorOpen, Ruler, Circle, FlipHorizontal2,
+  Footprints, Sparkles, Type, Spline, Waypoints, DoorOpen, Ruler, Circle, FlipHorizontal2,
   Moon, Search, Star, ChevronsUp, ChevronsDown, Mountain, Castle,
 } from 'lucide-preact';

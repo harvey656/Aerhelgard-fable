@@ -30,10 +30,10 @@ export class Editor {
   tool: ToolId = 'box';
   options: ToolOptions = {
     brushTip: 'soft', brushSize: 120, brushSoftness: 0.65, autoWall: false, wallThickness: 14,
-    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2,
+    defaultHeight: 5, castShadow: true, stampRotation: 0, wallMode: 'line', labelSize: 28, labelColor: '#f5f1e6', labelFont: 'serif', portalKind: 'door', portalStyle: 'wood', portalWidth: 1, portalOpen: false, portalFlip: false, stairsDir: 'up', stairsStyle: 'stone', stairsWidth: 2, stairsAsset: '', portalAsset: '', fxScale: 1, fxDensity: 1,
   };
   view: ViewState = { camX: 0, camY: 0, zoom: 0.85, showGrid: true, showLighting: true, snap: true, showBelow: true };
-  selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch' };
+  selectedAsset: Record<AssetCategory, string> = { tiles: 'tile_wood', walls: 'wall_stone', objects: 'obj_table', lights: 'light_torch', fx: 'fx_fire', portals: '', stairs: '' };
 
   /** Document file state: display name plus an opaque platform token (file handle / path). */
   fileName: string | null = null;
@@ -326,6 +326,10 @@ export class Editor {
         el.assetId = asset.id; n++;
         if (asset.w && asset.h) { el.w = asset.w; el.h = asset.h; }
         el.shadowShape = 'auto';
+      } else if (asset.category === 'fx' && el.type === 'emitter') {
+        el.assetId = asset.id; if (asset.fx) Object.assign(el, asset.fx); n++;
+      } else if (asset.category === 'portals' && el.type === 'portal') { el.assetId = asset.id; n++;
+      } else if (asset.category === 'stairs' && el.type === 'stairs') { el.assetId = asset.id; n++;
       } else if (asset.category === 'lights' && el.type === 'light') {
         el.color = asset.color ?? el.color; el.radius = asset.radius ?? el.radius; n++;
       }
@@ -495,7 +499,10 @@ export class Editor {
       if (asset.defaultHeight !== undefined) this.options.defaultHeight = asset.defaultHeight;
     }
     if (asset.category === 'lights') this.setTool('light');
-    const hint = { tiles: /room|floor|terrain|base/i, walls: /wall|architect/i, objects: /object|prop|furniture|token/i, lights: /light/i }[asset.category];
+    if (asset.category === 'fx') this.setTool('fx');
+    if (asset.category === 'portals') { this.setTool('portal'); this.options.portalAsset = asset.id; if (asset.w) this.options.portalWidth = Math.max(0.5, Math.min(4, Math.round((asset.w / this.doc.gridSize) * 2) / 2)); }
+    if (asset.category === 'stairs') { this.setTool('stairs'); this.options.stairsAsset = asset.id; }
+    const hint = { tiles: /room|floor|terrain|base/i, walls: /wall|architect/i, objects: /object|prop|furniture|token/i, lights: /light/i, fx: /light|fx|effect|prop/i, portals: /prop|door|architect/i, stairs: /room|floor|prop/i }[asset.category];
     const target = this.doc.layers.find((l) => hint.test(l.name) && !l.locked && l.visible);
     const cur = this.activeLayer;
     if (target && !(cur && hint.test(cur.name) && !cur.locked)) this.activeLayerId = target.id;

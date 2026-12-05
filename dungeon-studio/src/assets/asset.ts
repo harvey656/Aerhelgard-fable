@@ -1,4 +1,4 @@
-import type { AssetCategory, Pt, ShadowShape } from '../core/types';
+import type { AssetCategory, FxParams, Pt, ShadowShape } from '../core/types';
 
 export type AssetImage = HTMLCanvasElement | HTMLImageElement;
 
@@ -22,6 +22,8 @@ export interface Asset {
   tileSize?: number;
   /** Lights. */
   color?: string; radius?: number; lightSize?: number;
+  /** FX: default recipe for an emitter using this sprite. */
+  fx?: FxParams;
   /** Imported assets keep their source data URL so projects are self-contained. */
   src?: string;
 }
@@ -30,5 +32,5 @@ export interface Asset {
 export interface SerializedAsset {
   id: string; name: string; category: AssetCategory; folder: string; src: string;
   w?: number; h?: number; defaultHeight?: number; blocksLight?: boolean; shadowShape?: ShadowShape;
-  contour?: Pt[] | null; isDoor?: boolean; tileSize?: number; color?: string; radius?: number; lightSize?: number;
+  contour?: Pt[] | null; isDoor?: boolean; tileSize?: number; color?: string; radius?: number; lightSize?: number; fx?: FxParams;
 }

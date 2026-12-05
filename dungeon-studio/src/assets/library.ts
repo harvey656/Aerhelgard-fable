@@ -2,6 +2,7 @@ import type { AssetCategory } from '../core/types';
 import type { AssetLookup, AssetMeta } from '../core/elements';
 import { uid } from '../core/ids';
 import type { Asset, SerializedAsset } from './asset';
+import { CUSTOM_FX } from '../core/fx';
 import { buildDefaultAssets } from './builtin';
 import { loadImage, readAsDataURL, traceAlphaContour, type ImportEntry, detectCategory, prettify } from './importing';
 
@@ -113,6 +114,12 @@ export class AssetLibrary implements AssetLookup {
           asset.blocksLight = opts.blocksLight;
           asset.contour = traceAlphaContour(img);
           asset.shadowShape = asset.contour ? 'custom' : 'rect';
+        } else if (category === 'fx') {
+          asset.fx = { ...CUSTOM_FX };
+        } else if (category === 'portals') { // door art: one grid square wide, keeps its proportions
+          asset.w = opts.gridSize; asset.h = Math.max(6, Math.round((opts.gridSize * nh) / nw));
+        } else if (category === 'stairs') {
+          asset.w = opts.gridSize * 2; asset.h = Math.max(8, Math.round((opts.gridSize * 2 * nh) / nw));
         } else {
           asset.color = '#ffaa44'; asset.radius = 280;
         }
@@ -131,7 +138,7 @@ export class AssetLibrary implements AssetLookup {
     return this.custom().filter((a) => a.src).map((a) => ({
       id: a.id, name: a.name, category: a.category, folder: a.folder, src: a.src!,
       w: a.w, h: a.h, defaultHeight: a.defaultHeight, blocksLight: a.blocksLight, shadowShape: a.shadowShape,
-      contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius,
+      contour: a.contour, isDoor: a.isDoor, tileSize: a.tileSize, color: a.color, radius: a.radius, lightSize: a.lightSize, fx: a.fx,
     }));
   }
 

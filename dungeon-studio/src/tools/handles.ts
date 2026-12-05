@@ -2,7 +2,7 @@ import type { MapElement, Pt } from '../core/types';
 import { DEG, rotatePoint } from '../core/geometry';
 import { labelBox } from '../core/labels';
 
-export type HandleKind = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'p1' | 'p2' | 'vertex' | 'radius';
+export type HandleKind = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'p1' | 'p2' | 'vertex' | 'radius' | 'plume';
 
 export interface Handle { kind: HandleKind; x: number; y: number; index?: number }
 
@@ -45,6 +45,10 @@ export function getHandles(el: MapElement, zoom: number): Handle[] {
     case 'wall': return [{ kind: 'p1', x: el.x1, y: el.y1 }, { kind: 'p2', x: el.x2, y: el.y2 }];
     case 'polygon': case 'wallpath': return el.points.map((p, i) => ({ kind: 'vertex' as const, x: p.x, y: p.y, index: i }));
     case 'light': return [{ kind: 'radius', x: el.x + el.radius, y: el.y }];
+    case 'emitter': {
+      const a = (el.angle * Math.PI) / 180, L = Math.max(el.length, 24 / zoom);
+      return [{ kind: 'radius', x: el.x + Math.max(el.radius, 8), y: el.y }, { kind: 'plume', x: el.x + Math.cos(a) * L, y: el.y + Math.sin(a) * L }];
+    }
     default: return [];
   }
 }
@@ -62,7 +66,7 @@ export function hitHandle(handles: Handle[], wx: number, wy: number, zoom: numbe
 export function cursorForHandle(kind: HandleKind, rot = 0): string {
   switch (kind) {
     case 'rotate': return 'crosshair';
-    case 'p1': case 'p2': case 'vertex': case 'radius': return 'move';
+    case 'p1': case 'p2': case 'vertex': case 'radius': case 'plume': return 'move';
     default: {
       const [dx, dy] = DIR[kind];
       const a = (Math.atan2(dy, dx) / DEG + rot + 360) % 180; // axis angle

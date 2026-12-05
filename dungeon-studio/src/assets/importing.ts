@@ -7,6 +7,9 @@ const RULES: { cat: AssetCategory; re: RegExp }[] = [
   { cat: 'tiles', re: /^(floors?|tiles?|terrain|ground|carpets?|textures?)$/i },
   { cat: 'walls', re: /^(walls?|fences?|barriers?|masonry)$/i },
   { cat: 'objects', re: /^(objects?|props?|tokens?|stamps?|furniture|decor|trees?|items?)$/i },
+  { cat: 'fx', re: /^(fx|effects?|particles?|smoke|fire|dust|mist|fog)$/i },
+  { cat: 'portals', re: /^(doors?|portals?|windows?|gates?|entrances?)$/i },
+  { cat: 'stairs', re: /^(stairs?|steps?|staircases?|ladders?)$/i },
   { cat: 'lights', re: /^(lights?|lighting|torches|gobos?|auras?)$/i },
 ];
 

@@ -11,6 +11,7 @@ import { allElements } from '../../core/elements';
 
 const TABS: { id: AssetCategory; label: string }[] = [
   { id: 'tiles', label: 'Floors' }, { id: 'walls', label: 'Walls' }, { id: 'objects', label: 'Objects' }, { id: 'lights', label: 'Lights' },
+  { id: 'fx', label: 'FX' }, { id: 'portals', label: 'Doors' }, { id: 'stairs', label: 'Stairs' },
 ];
 
 interface Node { name: string; path: string; children: Map<string, Node>; assets: Asset[] }
@@ -46,7 +47,7 @@ export function AssetPanel() {
 
   // Follow the active tool: picking the wall tool shows wall assets, etc.
   useEffect(() => ed.on('tool', () => {
-    const map: Partial<Record<string, AssetCategory>> = { box: 'tiles', polygon: 'tiles', terrain: 'tiles', wall: 'walls', wallbox: 'walls', stamp: 'objects', light: 'lights' };
+    const map: Partial<Record<string, AssetCategory>> = { box: 'tiles', polygon: 'tiles', terrain: 'tiles', wall: 'walls', wallbox: 'walls', stamp: 'objects', light: 'lights', fx: 'fx', portal: 'portals', stairs: 'stairs' };
     const c = map[ed.tool];
     if (c) setTab(c);
   }), [ed]);
@@ -161,7 +162,7 @@ export function AssetPanel() {
       )}
       <div class="tree scroll">
         {quick.length > 0 && <div class="asset-grid strip" aria-label="Favourites and recent">{quick.map(renderCard)}</div>}
-        {tree.children.size === 0 && <div class="empty">—</div>}
+        {tree.children.size === 0 && <div class="empty">{tab === 'portals' || tab === 'stairs' ? 'Import art to use instead of the drawn version' : '—'}</div>}
         {[...tree.children.values()].sort((a, b) => a.name.localeCompare(b.name)).map((n) => renderNode(n, 0))}
       </div>
       <div class="active-asset">
